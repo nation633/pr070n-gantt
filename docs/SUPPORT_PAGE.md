@@ -21,9 +21,10 @@ Thanks for using PR070N Gantt for Power BI.
 **Does the visual send my data anywhere?** No. It makes no network calls. See the privacy policy.
 
 ## Contact
-- Email: **[support email, to be added]**
-- Please include your Power BI version (Desktop or Service), the visual version (1.0.0.0) and, if you can, a screenshot or a sample .pbix with dummy data.
+- Open an issue at https://github.com/nation633/pr070n-gantt/issues
+- Please include your Power BI version (Desktop or Service), the visual version (1.1.0.0) and, if you can, a screenshot or a sample .pbix with dummy data.
 - We aim to reply within 3 business days.
 
 ## Release notes
+- **1.1.0.0:** status-tracker design (owner/status/days grid, status bars, indicators, legend).
 - **1.0.0.0:** first release.

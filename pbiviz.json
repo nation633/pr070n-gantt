@@ -6,13 +6,13 @@
         "visualClassName": "Visual",
         "version": "1.1.0.0",
         "description": "Gantt chart for project plans: tasks with start and end dates, progress fill, milestones, finish-to-start dependency arrows, collapsible groups, today line, day/week/month zoom, bundled icons, custom data labels and conditional formatting. Works offline, no external calls.",
-        "supportUrl": "https://example.com/replace-with-your-support-page",
-        "gitHubUrl": ""
+        "supportUrl": "https://github.com/nation633/pr070n-gantt/issues",
+        "gitHubUrl": "https://github.com/nation633/pr070n-gantt"
     },
     "apiVersion": "5.11.1",
     "author": {
         "name": "PR070N",
-        "email": "replace-me@example.com"
+        "email": "56834716+nation633@users.noreply.github.com"
     },
     "assets": {
         "icon": "assets/icon.png"

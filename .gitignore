@@ -6,3 +6,14 @@ harness/build/
 webpack.statistics.*.html
 *.log
 tools/package-lock.json
+
+# certs used by `pbiviz start` (web access)
+.certs/
+*.pfx
+*.pem
+*.key
+*.crt
+
+# env
+.env
+.env.*

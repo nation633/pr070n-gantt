@@ -24,7 +24,7 @@ PR070N Gantt is a fast, offline Gantt chart visual for Power BI. It is being pre
 
 ## Quick start (Power BI Desktop)
 
-1. Download `release/PR070N_Gantt_1.0.0.0.pbiviz`.
+1. Download `release/PR070N_Gantt_1.1.0.0.pbiviz`, or the same file from the [v1.1.0.0 GitHub release](https://github.com/nation633/pr070n-gantt/releases/tag/v1.1.0.0).
 2. In Power BI Desktop, open the Visualizations pane, choose **...**, then **Import a visual from a file**, and pick the file.
 3. Load `sample-data/project_tasks.csv`. Then fill the field wells: **Task** = Task, **Task ID** = TaskID, **Group** = Phase, **Start date** = Start, **End date** = End, **Progress %** = Progress, **Milestone flag** = Milestone, **Predecessors** = Predecessors, **Icon** = Icon, **Custom label** = Budget, **Tooltips** = Owner, Status, Notes.
 4. If Power BI adds a *Date Hierarchy* to Start or End, open the field's dropdown and pick the plain date field instead.
@@ -38,7 +38,7 @@ Requirements: Node.js 18 or later (tested with 24) and `npm i -g powerbi-visuals
 ```bash
 npm install
 npm run lint                 # ESLint with eslint-plugin-powerbi-visuals
-pbiviz package               # writes dist/<guid>.1.0.0.0.pbiviz
+pbiviz package               # writes dist/<guid>.1.1.0.0.pbiviz
 pbiviz package --certification-audit
 pbiviz start                 # dev server for Power BI service Developer Visual
 ```

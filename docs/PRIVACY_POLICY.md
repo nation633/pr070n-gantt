@@ -25,4 +25,4 @@ The visual isn't directed at children and collects no personal information.
 If this policy changes, we'll update this page and the date above.
 
 ## Contact
-Questions: **[support email, to be added]** · Support page: **[support URL, to be added]**
+Questions: open an issue at https://github.com/nation633/pr070n-gantt/issues

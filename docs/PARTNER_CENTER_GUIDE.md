@@ -28,9 +28,9 @@ I can't do these steps for you, because they need your identity, legal authority
 3. **Create the work account** (section A below). You'll enter your legal business name and address *exactly* as they appear in official records, plus a credit card.
 4. **Accept the agreements** (Microsoft AI Cloud Partner Program Agreement and Office/Publisher agreement). Only you can accept these, because you must have authority to act for the business.
 5. **Complete identity verification** with your government ID (SA ID or passport). The name must match the account.
-6. **Host three public pages over https:** privacy policy, support page and (optionally) EULA. Drafts are ready in `docs/PRIVACY_POLICY.md` and `docs/SUPPORT_PAGE.md`. GitHub Pages, Google Sites or your own domain all work. I won't push to GitHub unless you ask.
+6. **Host three public pages over https:** privacy policy, support page and (optionally) EULA. Drafts are ready in `docs/PRIVACY_POLICY.md` and `docs/SUPPORT_PAGE.md`. GitHub Pages, Google Sites or your own domain all work. Source is at https://github.com/nation633/pr070n-gantt.
 7. **Build the sample .pbix** in Power BI Desktop (Windows). Step-by-step instructions are in USER_GUIDE section 6.
-8. **Fill in the real support URL and email** in `pbiviz.json`, then re-run `pbiviz package`. They are currently placeholders.
+8. `pbiviz.json` `supportUrl` and `gitHubUrl` point at the public GitHub repo. The author email is the GitHub noreply address.
 
 ## A. Create the work account (Microsoft Entra tenant)
 
