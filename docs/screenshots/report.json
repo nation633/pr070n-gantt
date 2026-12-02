@@ -1,0 +1,177 @@
+{
+  "errors": [],
+  "report": [
+    {
+      "scenario": "overview",
+      "file": "docs/screenshots/01_overview.png",
+      "renderMs": 11,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 563
+    },
+    {
+      "scenario": "day",
+      "file": "docs/screenshots/02_day.png",
+      "renderMs": 13.399999998509884,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 640
+    },
+    {
+      "scenario": "month",
+      "file": "docs/screenshots/03_month.png",
+      "renderMs": 11,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 514
+    },
+    {
+      "scenario": "fit",
+      "file": "docs/screenshots/04_fit.png",
+      "renderMs": 10.799999997019768,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 558
+    },
+    {
+      "scenario": "owner",
+      "file": "docs/screenshots/05_owner.png",
+      "renderMs": 11.100000001490116,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 515
+    },
+    {
+      "scenario": "cf",
+      "file": "docs/screenshots/06_cf.png",
+      "renderMs": 10.700000002980232,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 563
+    },
+    {
+      "scenario": "labels",
+      "file": "docs/screenshots/07_labels.png",
+      "renderMs": 14.100000001490116,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 563
+    },
+    {
+      "scenario": "inside",
+      "file": "docs/screenshots/08_inside.png",
+      "renderMs": 11,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 579
+    },
+    {
+      "scenario": "iconlist",
+      "file": "docs/screenshots/09_iconlist.png",
+      "renderMs": 11.099999994039536,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 564
+    },
+    {
+      "scenario": "selection",
+      "file": "docs/screenshots/10_selection.png",
+      "renderMs": 10.399999998509884,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [
+        [
+          "select",
+          [
+            "row6"
+          ]
+        ]
+      ],
+      "nodes": 563
+    },
+    {
+      "scenario": "highlight",
+      "file": "docs/screenshots/11_highlight.png",
+      "renderMs": 16.600000001490116,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 563
+    },
+    {
+      "scenario": "highcontrast",
+      "file": "docs/screenshots/12_highcontrast.png",
+      "renderMs": 10,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 532
+    },
+    {
+      "scenario": "keyboard",
+      "file": "docs/screenshots/13_keyboard.png",
+      "renderMs": 11,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 563
+    },
+    {
+      "scenario": "empty",
+      "file": "docs/screenshots/14_empty.png",
+      "renderMs": 0.20000000298023224,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 35
+    },
+    {
+      "scenario": "large",
+      "file": "docs/screenshots/15_large.png",
+      "renderMs": 16.799999997019768,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 599
+    }
+  ]
+}

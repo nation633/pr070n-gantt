@@ -1,0 +1,629 @@
+{
+    "dataRoles": [
+        {
+            "name": "task",
+            "displayName": "Task",
+            "kind": "Grouping",
+            "description": "Task name. One row per task."
+        },
+        {
+            "name": "taskId",
+            "displayName": "Task ID",
+            "kind": "Grouping",
+            "description": "Optional unique task ID used to resolve predecessors."
+        },
+        {
+            "name": "group",
+            "displayName": "Group (category / owner)",
+            "kind": "Grouping",
+            "description": "Groups tasks into collapsible sections, e.g. phase, category or owner."
+        },
+        {
+            "name": "start",
+            "displayName": "Start date",
+            "kind": "GroupingOrMeasure",
+            "description": "Task start date."
+        },
+        {
+            "name": "end",
+            "displayName": "End date",
+            "kind": "GroupingOrMeasure",
+            "description": "Task end date. Leave empty or equal to start for a milestone."
+        },
+        {
+            "name": "progress",
+            "displayName": "Progress %",
+            "kind": "GroupingOrMeasure",
+            "preferredTypes": [
+                {
+                    "numeric": true
+                },
+                {
+                    "integer": true
+                }
+            ],
+            "description": "Completion as 0-1 or 0-100 (auto-detected)."
+        },
+        {
+            "name": "milestone",
+            "displayName": "Milestone flag",
+            "kind": "GroupingOrMeasure",
+            "description": "Optional: true/1/yes marks the row as a milestone (diamond)."
+        },
+        {
+            "name": "predecessor",
+            "displayName": "Predecessors",
+            "kind": "GroupingOrMeasure",
+            "description": "Comma or semicolon separated list of task IDs (or names) that must finish first."
+        },
+        {
+            "name": "icon",
+            "displayName": "Icon",
+            "kind": "GroupingOrMeasure",
+            "description": "Icon name (flag, star, warning, check, circle, arrow, cross, clock, info, up, down) or an emoji / unicode character. Use a DAX measure for KPI-style icon rules."
+        },
+        {
+            "name": "label",
+            "displayName": "Custom label",
+            "kind": "GroupingOrMeasure",
+            "description": "Text or number shown as the bar data label when Data labels > Content = Custom label."
+        },
+        {
+            "name": "tooltips",
+            "displayName": "Tooltips",
+            "kind": "GroupingOrMeasure",
+            "description": "Extra fields shown in the tooltip."
+        }
+    ],
+    "dataViewMappings": [
+        {
+            "conditions": [
+                {
+                    "task": {
+                        "max": 1
+                    },
+                    "taskId": {
+                        "max": 1
+                    },
+                    "group": {
+                        "max": 1
+                    },
+                    "start": {
+                        "max": 1
+                    },
+                    "end": {
+                        "max": 1
+                    },
+                    "progress": {
+                        "max": 1
+                    },
+                    "milestone": {
+                        "max": 1
+                    },
+                    "predecessor": {
+                        "max": 1
+                    },
+                    "icon": {
+                        "max": 1
+                    },
+                    "label": {
+                        "max": 1
+                    }
+                }
+            ],
+            "categorical": {
+                "categories": {
+                    "for": {
+                        "in": "task"
+                    },
+                    "dataReductionAlgorithm": {
+                        "window": {
+                            "count": 30000
+                        }
+                    }
+                },
+                "values": {
+                    "select": [
+                        {
+                            "bind": {
+                                "to": "taskId"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "group"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "start"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "end"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "progress"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "milestone"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "predecessor"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "icon"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "label"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "tooltips"
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    ],
+    "objects": {
+        "timeline": {
+            "properties": {
+                "zoom": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "fit",
+                                "displayName": "Fit to width"
+                            },
+                            {
+                                "value": "day",
+                                "displayName": "Day"
+                            },
+                            {
+                                "value": "week",
+                                "displayName": "Week"
+                            },
+                            {
+                                "value": "month",
+                                "displayName": "Month"
+                            }
+                        ]
+                    }
+                },
+                "showToolbar": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showToday": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "todayColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "showGridlines": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "shadeWeekends": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "endInclusive": {
+                    "type": {
+                        "bool": true
+                    }
+                }
+            }
+        },
+        "bars": {
+            "properties": {
+                "colorByGroup": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "fill": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "showProgress": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "progressFill": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "milestoneFill": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "barHeight": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "cornerRadius": {
+                    "type": {
+                        "numeric": true
+                    }
+                }
+            }
+        },
+        "rows": {
+            "properties": {
+                "rowHeight": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "labelWidth": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "fontFamily": {
+                    "type": {
+                        "formatting": {
+                            "fontFamily": true
+                        }
+                    }
+                },
+                "fontSize": {
+                    "type": {
+                        "formatting": {
+                            "fontSize": true
+                        }
+                    }
+                },
+                "bold": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "italic": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "underline": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "fontColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "showGroups": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "groupHeaderFill": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "groupSummaryBar": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "sortBy": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "start",
+                                "displayName": "Start date"
+                            },
+                            {
+                                "value": "data",
+                                "displayName": "Data order"
+                            }
+                        ]
+                    }
+                },
+                "groupSort": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "name",
+                                "displayName": "Group name"
+                            },
+                            {
+                                "value": "start",
+                                "displayName": "Earliest start"
+                            },
+                            {
+                                "value": "data",
+                                "displayName": "Data order"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "dataLabels": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "position": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "insideStart",
+                                "displayName": "Inside start"
+                            },
+                            {
+                                "value": "insideEnd",
+                                "displayName": "Inside end"
+                            },
+                            {
+                                "value": "left",
+                                "displayName": "Outside left"
+                            },
+                            {
+                                "value": "outside",
+                                "displayName": "Outside right"
+                            }
+                        ]
+                    }
+                },
+                "content": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "name",
+                                "displayName": "Task name"
+                            },
+                            {
+                                "value": "progress",
+                                "displayName": "Progress %"
+                            },
+                            {
+                                "value": "duration",
+                                "displayName": "Duration"
+                            },
+                            {
+                                "value": "dates",
+                                "displayName": "Start - end dates"
+                            },
+                            {
+                                "value": "start",
+                                "displayName": "Start date"
+                            },
+                            {
+                                "value": "end",
+                                "displayName": "End date"
+                            },
+                            {
+                                "value": "nameProgress",
+                                "displayName": "Task name + progress"
+                            },
+                            {
+                                "value": "custom",
+                                "displayName": "Custom label field"
+                            }
+                        ]
+                    }
+                },
+                "fontFamily": {
+                    "type": {
+                        "formatting": {
+                            "fontFamily": true
+                        }
+                    }
+                },
+                "fontSize": {
+                    "type": {
+                        "formatting": {
+                            "fontSize": true
+                        }
+                    }
+                },
+                "bold": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "italic": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "underline": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "color": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "displayUnits": {
+                    "type": {
+                        "formatting": {
+                            "labelDisplayUnits": true
+                        }
+                    }
+                },
+                "decimalPlaces": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "formatString": {
+                    "type": {
+                        "text": true
+                    }
+                }
+            }
+        },
+        "icons": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "position": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "start",
+                                "displayName": "Bar start"
+                            },
+                            {
+                                "value": "end",
+                                "displayName": "Bar end"
+                            },
+                            {
+                                "value": "inside",
+                                "displayName": "Inside bar"
+                            },
+                            {
+                                "value": "taskList",
+                                "displayName": "Task list"
+                            }
+                        ]
+                    }
+                },
+                "size": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "color": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "milestoneIcon": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "none",
+                                "displayName": "None"
+                            },
+                            {
+                                "value": "flag",
+                                "displayName": "Flag"
+                            },
+                            {
+                                "value": "star",
+                                "displayName": "Star"
+                            },
+                            {
+                                "value": "check",
+                                "displayName": "Check"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "dependencies": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "color": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "width": {
+                    "type": {
+                        "numeric": true
+                    }
+                }
+            }
+        }
+    },
+    "tooltips": {
+        "supportedTypes": {
+            "default": true,
+            "canvas": true
+        },
+        "roles": [
+            "tooltips"
+        ],
+        "supportEnhancedTooltips": true
+    },
+    "supportsHighlight": true,
+    "supportsKeyboardFocus": true,
+    "supportsLandingPage": true,
+    "supportsEmptyDataView": true,
+    "supportsMultiVisualSelection": true,
+    "suppressDefaultTitle": false,
+    "privileges": []
+}

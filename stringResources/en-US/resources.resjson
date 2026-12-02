@@ -1,0 +1,22 @@
+{
+    "Toolbar_Aria": "Gantt zoom",
+    "Chart_Aria": "Gantt chart. Arrow keys move between rows, Enter selects or expands, Escape clears.",
+    "Landing_Title": "PR070N Gantt",
+    "Landing_Sub": "Plan and track work on a timeline.",
+    "Landing_Step1": "Add a field to Task.",
+    "Landing_Step2": "Add Start date and End date (same date, or a Milestone flag, draws a milestone).",
+    "Landing_Step3": "Optional: Group, Progress %, Predecessors, Icon, Custom label and Tooltips.",
+    "Zoom_fit": "Fit",
+    "Zoom_day": "Day",
+    "Zoom_week": "Week",
+    "Zoom_month": "Month",
+    "Zoom_Title": "Zoom",
+    "Today": "Today",
+    "Today_Title": "Scroll to today",
+    "Expand_All": "Expand all",
+    "Collapse_All": "Collapse all",
+    "Expand_Title": "Expand or collapse all groups",
+    "Warn_NoDates": "task(s) have no start or end date and are hidden.",
+    "Warn_Links": "predecessor reference(s) did not match a Task ID or Task name.",
+    "Warn_Title": "Some data could not be shown"
+}
