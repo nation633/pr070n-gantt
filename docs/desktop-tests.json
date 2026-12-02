@@ -1,0 +1,167 @@
+{
+  "errors": [],
+  "results": {
+    "date columns + measure (user case)": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "datetime values with time": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "314:509,545:509,699:278,776:586,864:256,930:355",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "text dd/mm/yyyy": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "text yyyy/mm/dd and ISO datetime": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "text '15 Jan 2026' and 'January 15, 2026'": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "numbers: yyyymmdd and Excel serial": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "epoch seconds and ms": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "date hierarchy (Year/Quarter/Month/Day) for start": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": "Date Received Year: rebuilt from date hierarchy levels. For exact dates, choose the plain date field instead of the hierarchy."
+    },
+    "only Task + Start + End bound": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 0,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "blank group/progress and a bad row": {
+      "events": "started,finished",
+      "tasks": 5,
+      "groups": 3,
+      "geom": "310:517,541:517,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": "1 task(s) have no start or end date and are hidden."
+    },
+    "end before start": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "progress 0-100": {
+      "events": "started,finished",
+      "tasks": 6,
+      "groups": 3,
+      "geom": "310:517,541:517,695:286,772:594,860:264,926:363",
+      "landing": false,
+      "diag": null,
+      "warn": null
+    },
+    "FAIL: unreadable start text": {
+      "events": "started,finished",
+      "tasks": 0,
+      "groups": 0,
+      "geom": "",
+      "landing": false,
+      "diag": "PR070N Gantt: nothing to draw yetStart date values (Date Received) could not be read as dates. Sample value: \"not a date 0\" (string). End date values (Business Deadline) could not be read as dates. Sample value: \"??\" (string). Tip: bind the plain date column (not the Date Hierarchy) or convert text to a Date type in Power Query.",
+      "warn": null
+    },
+    "FAIL: all dates blank": {
+      "events": "started,finished",
+      "tasks": 0,
+      "groups": 0,
+      "geom": "",
+      "landing": false,
+      "diag": "PR070N Gantt: nothing to draw yetStart date values (Date Received) could not be read as dates. End date values (Business Deadline) could not be read as dates. Tip: bind the plain date column (not the Date Hierarchy) or convert text to a Date type in Power Query.",
+      "warn": null
+    },
+    "FAIL: zero rows": {
+      "events": "started,finished",
+      "tasks": 0,
+      "groups": 0,
+      "geom": "",
+      "landing": false,
+      "diag": "PR070N Gantt: nothing to draw yetThe bound fields returned no rows. Check report, page and visual filters.",
+      "warn": null
+    },
+    "Task only (asks for dates)": {
+      "events": "started,finished",
+      "tasks": 0,
+      "groups": 0,
+      "geom": "",
+      "landing": false,
+      "diag": "PR070N Gantt: nothing to draw yetAdd a field to Start date and/or End date (bound so far: ProjectName).",
+      "warn": null
+    },
+    "Start/End without Task": {
+      "events": "started,finished",
+      "tasks": 0,
+      "groups": 0,
+      "geom": "",
+      "landing": false,
+      "diag": "PR070N Gantt: nothing to draw yetTask is not bound. Add a field to Task (one row per task).",
+      "warn": null
+    },
+    "nothing bound -> landing": {
+      "events": "started,finished",
+      "tasks": 0,
+      "groups": 0,
+      "geom": "",
+      "landing": true,
+      "diag": null,
+      "warn": null
+    }
+  }
+}

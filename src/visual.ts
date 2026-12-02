@@ -83,6 +83,7 @@ export class Visual implements IVisual {
     private scroller: HTMLDivElement;
     private sizer: HTMLDivElement;
     private landing: HTMLDivElement;
+    private diag: HTMLDivElement;
     private legend: HTMLDivElement;
     private columns: GridColumn[] = [];
     private todayMs = Date.now();
@@ -173,6 +174,10 @@ export class Visual implements IVisual {
         this.landing = document.createElement("div");
         this.landing.className = "gantt-landing";
         container.appendChild(this.landing);
+        this.diag = document.createElement("div");
+        this.diag.className = "gantt-diag";
+        this.diag.setAttribute("role", "alert");
+        container.appendChild(this.diag);
         this.buildLanding();
 
         this.scroller.addEventListener("scroll", () => this.scheduleRender(), { passive: true });
@@ -219,7 +224,8 @@ export class Visual implements IVisual {
             this.applyFormattingPaneVisibility();
 
             const empty = !this.model || this.model.tasks.length === 0;
-            this.landing.style.display = empty ? "flex" : "none";
+            this.landing.style.display = !this.model ? "flex" : "none";
+            this.showDiagnostic(this.model && empty ? this.model.diagnostic || "No tasks could be drawn from the bound fields." : null);
             this.scroller.style.display = empty ? "none" : "block";
             this.toolbar.style.display = !empty && this.settings.timeline.showToolbar.value ? "flex" : "none";
             this.legend.style.display = !empty && this.settings.legend.show.value ? "flex" : "none";
@@ -236,6 +242,7 @@ export class Visual implements IVisual {
             }
 
             this.showDataWarnings();
+            this.requestMoreData(dataView);
             this.syncSelection(this.selectionManager.getSelectionIds() as ISelectionId[], false);
             this.buildRows();
             this.buildToolbar();
@@ -244,7 +251,43 @@ export class Visual implements IVisual {
             this.renderAll();
             this.events.renderingFinished(options);
         } catch (e) {
-            this.events.renderingFailed(options, e instanceof Error ? e.message : String(e));
+            const msg = e instanceof Error ? e.message : String(e);
+            this.landing.style.display = "none";
+            this.scroller.style.display = "none";
+            this.showDiagnostic("The visual could not draw the data: " + msg);
+            this.events.renderingFailed(options, msg);
+        }
+    }
+
+    /** Shows a short explanation in place of the chart (null hides it). Text only, never HTML. */
+    private showDiagnostic(text: string | null): void {
+        const d = this.diag;
+        while (d.firstChild) {
+            d.removeChild(d.firstChild);
+        }
+        if (!text) {
+            d.style.display = "none";
+            return;
+        }
+        const title = document.createElement("div");
+        title.className = "diag-title";
+        title.textContent = this.t("Diag_Title", "PR070N Gantt: nothing to draw yet");
+        const body = document.createElement("div");
+        body.className = "diag-body";
+        body.textContent = text;
+        d.appendChild(title);
+        d.appendChild(body);
+        d.style.display = "flex";
+    }
+
+    /** Large datasets arrive in segments; ask the host for the next one after the first render. */
+    private requestMoreData(dataView: powerbi.DataView | undefined): void {
+        try {
+            if (dataView && dataView.metadata && dataView.metadata.segment && this.host.fetchMoreData) {
+                this.host.fetchMoreData(true);
+            }
+        } catch (e) {
+            // Non-fatal: the rows received so far stay on screen.
         }
     }
 
@@ -270,6 +313,9 @@ export class Visual implements IVisual {
         }
         if (unresolved > 0) {
             parts.push(unresolved + " " + this.t("Warn_Links", "predecessor reference(s) did not match a Task ID or Task name."));
+        }
+        for (const note of m.notes || []) {
+            parts.push(note);
         }
         if (parts.length && this.host.displayWarningIcon) {
             this.host.displayWarningIcon(this.t("Warn_Title", "Some data could not be shown"), parts.join(" "));

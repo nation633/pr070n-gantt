@@ -22,9 +22,10 @@ Thanks for using PR070N Gantt for Power BI.
 
 ## Contact
 - Open an issue at https://github.com/nation633/pr070n-gantt/issues
-- Please include your Power BI version (Desktop or Service), the visual version (1.1.0.0) and, if you can, a screenshot or a sample .pbix with dummy data.
+- Please include your Power BI version (Desktop or Service), the visual version (1.1.1.0) and, if you can, a screenshot or a sample .pbix with dummy data.
 - We aim to reply within 3 business days.
 
 ## Release notes
+- **1.1.1.0:** Power BI Desktop fix: table data mapping, robust date parsing, and a diagnostic message when nothing can be drawn.
 - **1.1.0.0:** status-tracker design (owner/status/days grid, status bars, indicators, legend).
 - **1.0.0.0:** first release.

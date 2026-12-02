@@ -112,21 +112,33 @@
             "conditions": [
                 {
                     "task": {
-                        "max": 1
+                        "max": 4
                     },
                     "taskId": {
                         "max": 1
                     },
                     "group": {
+                        "max": 4
+                    },
+                    "owner": {
+                        "max": 1
+                    },
+                    "status": {
                         "max": 1
                     },
                     "start": {
-                        "max": 1
+                        "max": 4
                     },
                     "end": {
-                        "max": 1
+                        "max": 4
+                    },
+                    "deadline": {
+                        "max": 4
                     },
                     "progress": {
+                        "max": 1
+                    },
+                    "daysLeft": {
                         "max": 1
                     },
                     "milestone": {
@@ -140,97 +152,80 @@
                     },
                     "label": {
                         "max": 1
-                    },
-                    "owner": {
-                        "max": 1
-                    },
-                    "status": {
-                        "max": 1
-                    },
-                    "deadline": {
-                        "max": 1
-                    },
-                    "daysLeft": {
-                        "max": 1
                     }
                 }
             ],
-            "categorical": {
-                "categories": {
-                    "for": {
-                        "in": "task"
-                    },
-                    "dataReductionAlgorithm": {
-                        "window": {
-                            "count": 30000
-                        }
-                    }
-                },
-                "values": {
+            "table": {
+                "rows": {
                     "select": [
                         {
-                            "bind": {
-                                "to": "taskId"
+                            "for": {
+                                "in": "task"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "owner"
+                            "for": {
+                                "in": "taskId"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "status"
+                            "for": {
+                                "in": "group"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "group"
+                            "for": {
+                                "in": "owner"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "start"
+                            "for": {
+                                "in": "status"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "end"
+                            "for": {
+                                "in": "start"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "deadline"
+                            "for": {
+                                "in": "end"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "progress"
+                            "for": {
+                                "in": "deadline"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "daysLeft"
+                            "for": {
+                                "in": "progress"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "milestone"
+                            "for": {
+                                "in": "daysLeft"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "predecessor"
+                            "for": {
+                                "in": "milestone"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "icon"
+                            "for": {
+                                "in": "predecessor"
                             }
                         },
                         {
-                            "bind": {
-                                "to": "label"
+                            "for": {
+                                "in": "icon"
+                            }
+                        },
+                        {
+                            "for": {
+                                "in": "label"
                             }
                         },
                         {
@@ -238,7 +233,12 @@
                                 "in": "tooltips"
                             }
                         }
-                    ]
+                    ],
+                    "dataReductionAlgorithm": {
+                        "window": {
+                            "count": 30000
+                        }
+                    }
                 }
             }
         }

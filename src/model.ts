@@ -1,5 +1,5 @@
 /*
- *  PR070N Gantt - converts the Power BI categorical DataView into a task model.
+ *  PR070N Gantt - converts the Power BI DataView (table or categorical) into a task model.
  *  Copyright (c) PR070N. MIT License.
  */
 "use strict";
@@ -8,8 +8,7 @@ import powerbi from "powerbi-visuals-api";
 import { resolveIcon, ResolvedIcon } from "./icons";
 
 import DataView = powerbi.DataView;
-import DataViewCategoryColumn = powerbi.DataViewCategoryColumn;
-import DataViewValueColumn = powerbi.DataViewValueColumn;
+import DataViewMetadataColumn = powerbi.DataViewMetadataColumn;
 import DataViewObjects = powerbi.DataViewObjects;
 import PrimitiveValue = powerbi.PrimitiveValue;
 import ISelectionId = powerbi.visuals.ISelectionId;
@@ -98,6 +97,10 @@ export interface GanttModel {
     minMs: number;
     maxMs: number;
     skipped: number;
+    /** Set when fields are bound but no row could be drawn: explains why (shown instead of the landing page). */
+    diagnostic: string | null;
+    /** Informational notes (e.g. date hierarchy rebuilt). */
+    notes: string[];
     columnNames: { task: string; start: string; end: string; progress: string; group: string; label: string; owner: string; status: string; deadline: string };
 }
 
@@ -142,8 +145,78 @@ export function classifyStatus(text: string, names: StatusNames): StatusKey {
 
 const TRUE_STRINGS = new Set(["true", "yes", "y", "1", "x", "milestone", "m"]);
 
-export function toTime(v: PrimitiveValue | null | undefined): number | null {
-    if (v === null || v === undefined || v === "") {
+let dateLocale = "en-US";
+/** Day/month order found by scanning the date columns (null = unknown, fall back to the locale). */
+let dateOrderOverride: "dmy" | "mdy" | null = null;
+
+function detectDateOrder(cols: (ColumnData | undefined)[]): "dmy" | "mdy" | null {
+    for (const c of cols) {
+        if (!c) {
+            continue;
+        }
+        for (const v of c.values) {
+            if (typeof v === "string") {
+                const m = /^\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})/.exec(v);
+                if (m) {
+                    if (+m[1] > 12) {
+                        return "dmy";
+                    }
+                    if (+m[2] > 12) {
+                        return "mdy";
+                    }
+                }
+            }
+        }
+    }
+    return null;
+}
+const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+function mkDate(y: number, m: number, d: number, h = 0, mi = 0, sec = 0): number | null {
+    if (!(y >= 1000 && y <= 9999) || m < 1 || m > 12 || d < 1 || d > 31) {
+        return null;
+    }
+    const dt = new Date(y, m - 1, d, h, mi, sec);
+    return dt.getMonth() === m - 1 ? dt.getTime() : null;
+}
+
+function monthFromName(n: string): number {
+    const i = MONTH_NAMES.indexOf(n.slice(0, 3).toLowerCase());
+    return i >= 0 ? i + 1 : 0;
+}
+
+/** Parses an optional trailing time such as "13:45", "1:45:10 PM" into milliseconds since midnight. */
+function timePart(rest: string | undefined): number {
+    if (!rest) {
+        return 0;
+    }
+    const m = /(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(AM|PM)?/i.exec(rest);
+    if (!m) {
+        return 0;
+    }
+    let h = +m[1];
+    if (m[4]) {
+        const pm = m[4].toUpperCase() === "PM";
+        h = (h % 12) + (pm ? 12 : 0);
+    }
+    return ((h * 60 + +m[2]) * 60 + (m[3] ? +m[3] : 0)) * 1000;
+}
+
+/** US-style month-first dates only for en-US style locales; everything else is read day-first. */
+function monthFirstLocale(): boolean {
+    if (dateOrderOverride !== null) {
+        return dateOrderOverride === "mdy";
+    }
+    return /^en-(US|PH|CA)$/i.test(dateLocale) || dateLocale.toLowerCase() === "en";
+}
+
+/**
+ * Converts whatever Power BI delivers for a date field into epoch milliseconds (local time).
+ * Handles Date objects, ISO / yyyy/mm/dd / dd/mm/yyyy / "15 Jan 2026" text, yyyymmdd numbers,
+ * epoch milliseconds or seconds and Excel / DAX serial numbers.
+ */
+export function coerceDate(v: PrimitiveValue | null | undefined): number | null {
+    if (v === null || v === undefined || v === "" || typeof v === "boolean") {
         return null;
     }
     if (v instanceof Date) {
@@ -151,26 +224,94 @@ export function toTime(v: PrimitiveValue | null | undefined): number | null {
         return isNaN(t) ? null : t;
     }
     if (typeof v === "number") {
-        // Epoch milliseconds, or an Excel/OLE serial date (days since 1899-12-30).
-        if (Math.abs(v) > 1e10) {
+        if (!isFinite(v)) {
+            return null;
+        }
+        if (Math.abs(v) >= 1e11) {
             return v;
         }
-        if (v > 0 && v < 200000) {
+        if (v >= 1e9) {
+            return v * 1000;
+        }
+        if (Number.isInteger(v) && v >= 19000101 && v <= 21001231) {
+            return mkDate(Math.floor(v / 10000), Math.floor(v / 100) % 100, v % 100);
+        }
+        if (v >= 1 && v < 200000) {
             const d = new Date(1899, 11, 30);
             d.setDate(d.getDate() + Math.floor(v));
-            return d.getTime();
+            return d.getTime() + Math.round((v - Math.floor(v)) * DAY_MS);
         }
         return null;
     }
-    if (typeof v === "string") {
-        const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
-        if (iso) {
-            return new Date(+iso[1], +iso[2] - 1, +iso[3]).getTime();
-        }
-        const t = Date.parse(v);
-        return isNaN(t) ? null : t;
+    const str = String(v).trim();
+    if (!str) {
+        return null;
     }
-    return null;
+    if (/^-?\d+(\.\d+)?$/.test(str)) {
+        if (/^\d{4}$/.test(str)) {
+            const y = +str;
+            return y >= 1900 && y <= 2200 ? mkDate(y, 1, 1) : null;
+        }
+        return coerceDate(Number(str));
+    }
+    let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s]+(.*))?$/.exec(str);
+    if (m) {
+        if (m[4] && /(Z|[+-]\d{2}:?\d{2})\s*$/i.test(m[4]) && /^\d{4}-\d{2}-\d{2}T/.test(str)) {
+            const t = Date.parse(str);
+            if (!isNaN(t)) {
+                return t;
+            }
+        }
+        const base = mkDate(+m[1], +m[2], +m[3]);
+        return base === null ? null : base + timePart(m[4]);
+    }
+    m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})(?:[,T\s]+(.*))?$/.exec(str);
+    if (m) {
+        const a = +m[1];
+        const b = +m[2];
+        const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+        let d = a;
+        let mo = b;
+        if (a > 12) {
+            d = a;
+            mo = b;
+        } else if (b > 12) {
+            d = b;
+            mo = a;
+        } else if (monthFirstLocale()) {
+            d = b;
+            mo = a;
+        }
+        const base = mkDate(y, mo, d);
+        return base === null ? null : base + timePart(m[4]);
+    }
+    m = /^(?:[A-Za-z]+,?\s+)?(\d{1,2})(?:st|nd|rd|th)?[\s\-/,.]+([A-Za-z]{3,9})\.?[\s\-/,.]+(\d{4})(?:[,T\s]+(.*))?$/.exec(str);
+    if (m && monthFromName(m[2])) {
+        const base = mkDate(+m[3], monthFromName(m[2]), +m[1]);
+        return base === null ? null : base + timePart(m[4]);
+    }
+    m = /^(?:[A-Za-z]+,?\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})(?:[,T\s]+(.*))?$/.exec(str);
+    if (m && monthFromName(m[1])) {
+        const base = mkDate(+m[3], monthFromName(m[1]), +m[2]);
+        return base === null ? null : base + timePart(m[4]);
+    }
+    m = /^(\d{4})(\d{2})(\d{2})$/.exec(str);
+    if (m) {
+        return mkDate(+m[1], +m[2], +m[3]);
+    }
+    if (!/(^|\D)(1[89]|2[01])\d{2}(\D|$)/.test(str)) {
+        return null;
+    }
+    const t = Date.parse(str);
+    if (isNaN(t)) {
+        return null;
+    }
+    const y = new Date(t).getFullYear();
+    return y >= 1000 && y <= 9999 ? t : null;
+}
+
+export function toTime(v: PrimitiveValue | null | undefined): number | null {
+    return coerceDate(v);
 }
 
 function toNumber(v: PrimitiveValue | null | undefined): number | null {
@@ -181,7 +322,8 @@ function toNumber(v: PrimitiveValue | null | undefined): number | null {
         return isFinite(v) ? v : null;
     }
     if (typeof v === "string") {
-        const n = parseFloat(v.replace("%", ""));
+        const t = v.replace("%", "").trim();
+        const n = parseFloat(/^-?\d+,\d+$/.test(t) ? t.replace(",", ".") : t.replace(/,/g, ""));
         return isFinite(n) ? n : null;
     }
     if (typeof v === "boolean") {
@@ -243,63 +385,258 @@ export function formatValue(v: PrimitiveValue | null | undefined, column: powerb
     return String(v);
 }
 
-interface RoleColumns {
-    task?: DataViewCategoryColumn;
-    taskId?: DataViewValueColumn | DataViewCategoryColumn;
-    group?: DataViewValueColumn | DataViewCategoryColumn;
-    start?: DataViewValueColumn | DataViewCategoryColumn;
-    end?: DataViewValueColumn | DataViewCategoryColumn;
-    progress?: DataViewValueColumn | DataViewCategoryColumn;
-    milestone?: DataViewValueColumn | DataViewCategoryColumn;
-    predecessor?: DataViewValueColumn | DataViewCategoryColumn;
-    owner?: DataViewValueColumn | DataViewCategoryColumn;
-    status?: DataViewValueColumn | DataViewCategoryColumn;
-    deadline?: DataViewValueColumn | DataViewCategoryColumn;
-    daysLeft?: DataViewValueColumn | DataViewCategoryColumn;
-    icon?: DataViewValueColumn | DataViewCategoryColumn;
-    label?: DataViewValueColumn | DataViewCategoryColumn;
-    tooltips: (DataViewValueColumn | DataViewCategoryColumn)[];
+export interface ColumnData {
+    source: DataViewMetadataColumn;
+    values: PrimitiveValue[];
+    highlights?: PrimitiveValue[];
 }
 
-function mapRoles(dataView: DataView): RoleColumns {
-    const cols: RoleColumns = { tooltips: [] };
-    const cat = dataView.categorical;
-    const all: (DataViewValueColumn | DataViewCategoryColumn)[] = [];
-    (cat.categories || []).forEach(c => all.push(c));
-    (cat.values || []).forEach(c => all.push(c));
-    for (const c of all) {
-        const roles = c.source.roles || {};
-        for (const role of Object.keys(roles)) {
-            if (!roles[role]) {
-                continue;
-            }
-            if (role === "tooltips") {
-                cols.tooltips.push(c);
-            } else if (role === "task") {
-                cols.task = c as DataViewCategoryColumn;
-            } else if (!cols[role]) {
-                cols[role] = c;
+interface RoleColumns {
+    task?: ColumnData;
+    taskId?: ColumnData;
+    group?: ColumnData;
+    start?: ColumnData;
+    end?: ColumnData;
+    progress?: ColumnData;
+    milestone?: ColumnData;
+    predecessor?: ColumnData;
+    owner?: ColumnData;
+    status?: ColumnData;
+    deadline?: ColumnData;
+    daysLeft?: ColumnData;
+    icon?: ColumnData;
+    label?: ColumnData;
+    tooltips: ColumnData[];
+}
+
+/** Rows of the incoming DataView, independent of whether Power BI delivered a table or a categorical view. */
+interface RowSource {
+    n: number;
+    columns: ColumnData[];
+    rowObjects: (i: number) => DataViewObjects | undefined;
+    selection: (host: IVisualHost, i: number) => ISelectionId;
+}
+
+function mergeObjects(o: unknown): DataViewObjects | undefined {
+    if (!o) {
+        return undefined;
+    }
+    if (Array.isArray(o)) {
+        const out: { [k: string]: unknown } = {};
+        let any = false;
+        for (const e of o) {
+            if (e && typeof e === "object") {
+                for (const k of Object.keys(e)) {
+                    out[k] = Object.assign({}, out[k] as object, (e as { [k: string]: unknown })[k] as object);
+                    any = true;
+                }
             }
         }
+        return any ? out as DataViewObjects : undefined;
+    }
+    return o as DataViewObjects;
+}
+
+function readSource(dataView: DataView): RowSource | null {
+    const table = dataView.table;
+    if (table && table.columns && table.columns.length) {
+        const rows = table.rows || [];
+        const columns: ColumnData[] = table.columns.map((c, j) => ({ source: c, values: rows.map(r => r[j]) }));
+        return {
+            n: rows.length,
+            columns,
+            rowObjects: i => mergeObjects(rows[i] ? rows[i].objects : undefined),
+            selection: (host, i) => {
+                try {
+                    return host.createSelectionIdBuilder().withTable(table, i).createSelectionId();
+                } catch (e) {
+                    return host.createSelectionIdBuilder().withMeasure("gantt-row-" + i).createSelectionId();
+                }
+            }
+        };
+    }
+    const cat = dataView.categorical;
+    if (cat && ((cat.categories && cat.categories.length) || (cat.values && cat.values.length))) {
+        const categories = cat.categories || [];
+        const columns: ColumnData[] = [];
+        categories.forEach(c => columns.push({ source: c.source, values: c.values }));
+        (cat.values || []).forEach(c => columns.push({ source: c.source, values: c.values, highlights: c.highlights }));
+        const n = columns.reduce((m, c) => Math.max(m, c.values.length), 0);
+        const first = categories[0];
+        return {
+            n,
+            columns,
+            rowObjects: i => first && first.objects ? first.objects[i] : undefined,
+            selection: (host, i) => first
+                ? host.createSelectionIdBuilder().withCategory(first, i).createSelectionId()
+                : host.createSelectionIdBuilder().withMeasure("gantt-row-" + i).createSelectionId()
+        };
+    }
+    return null;
+}
+
+const DATE_ROLES = ["start", "end", "deadline"];
+const TEXT_ROLES = ["task", "taskId", "group", "owner", "status"];
+
+function monthNumber(v: PrimitiveValue | null | undefined): number {
+    if (typeof v === "number") {
+        return v >= 1 && v <= 12 ? Math.floor(v) : 0;
+    }
+    if (typeof v === "string") {
+        const t = v.trim();
+        if (/^\d{1,2}$/.test(t)) {
+            const n = +t;
+            return n >= 1 && n <= 12 ? n : 0;
+        }
+        return monthFromName(t);
+    }
+    return 0;
+}
+
+function leadingInt(v: PrimitiveValue | null | undefined): number {
+    if (typeof v === "number") {
+        return Math.floor(v);
+    }
+    const m = /\d+/.exec(String(v === null || v === undefined ? "" : v));
+    return m ? +m[0] : 0;
+}
+
+/**
+ * A date field added with "auto date/time" arrives as several columns (Year, Quarter, Month, Day).
+ * Rebuild one date from the levels, or use the lowest level that parses as a date.
+ */
+function mergeDateColumns(cols: ColumnData[], notes: string[]): ColumnData {
+    const typed = cols.find(c => c.source.type && c.source.type.dateTime);
+    if (typed) {
+        return typed;
+    }
+    const byName = (re: RegExp) => cols.find(c => re.test(c.source.displayName || ""));
+    const year = byName(/year/i);
+    const month = byName(/month/i);
+    const day = byName(/^day$|\bday\b/i);
+    const quarter = byName(/quarter|qtr/i);
+    if (year) {
+        const n = year.values.length;
+        const values: PrimitiveValue[] = [];
+        for (let i = 0; i < n; i++) {
+            const y = leadingInt(year.values[i]);
+            let m = month ? monthNumber(month.values[i]) : 0;
+            if (!m && quarter) {
+                const q = leadingInt(quarter.values[i]);
+                m = q >= 1 && q <= 4 ? (q - 1) * 3 + 1 : 0;
+            }
+            const d = day ? leadingInt(day.values[i]) : 1;
+            const t = y >= 1000 ? mkDate(y, m || 1, d >= 1 ? d : 1) : null;
+            values.push(t === null ? null : new Date(t));
+        }
+        notes.push((cols[0].source.displayName || "Date") + ": rebuilt from date hierarchy levels. For exact dates, choose the plain date field instead of the hierarchy.");
+        return { source: cols[0].source, values };
+    }
+    notes.push((cols[cols.length - 1].source.displayName || "Date") + ": several fields were bound to one date role; the last one was used.");
+    return cols[cols.length - 1];
+}
+
+function mergeTextColumns(cols: ColumnData[]): ColumnData {
+    const n = cols[0].values.length;
+    const values: PrimitiveValue[] = [];
+    for (let i = 0; i < n; i++) {
+        const parts = cols.map(c => c.values[i]).filter(v => v !== null && v !== undefined && v !== "").map(v => v instanceof Date ? v.toLocaleDateString(dateLocale) : String(v));
+        values.push(parts.length ? parts.join(" \u00B7 ") : null);
+    }
+    return { source: cols[0].source, values };
+}
+
+/** Role lookup uses column.roles (not position or query name), so it works for table and categorical views. */
+function mapRoles(columns: ColumnData[], notes: string[]): RoleColumns {
+    const all: { [role: string]: ColumnData[] } = {};
+    for (const c of columns) {
+        const roles = c.source.roles || {};
+        for (const role of Object.keys(roles)) {
+            if (roles[role]) {
+                (all[role] = all[role] || []).push(c);
+            }
+        }
+    }
+    const cols: RoleColumns = { tooltips: all.tooltips || [] };
+    for (const role of Object.keys(all)) {
+        if (role === "tooltips") {
+            continue;
+        }
+        const list = all[role];
+        let col = list[0];
+        if (list.length > 1) {
+            if (DATE_ROLES.indexOf(role) >= 0) {
+                col = mergeDateColumns(list, notes);
+            } else if (TEXT_ROLES.indexOf(role) >= 0) {
+                col = mergeTextColumns(list);
+            }
+        }
+        (cols as unknown as { [k: string]: ColumnData })[role] = col;
     }
     return cols;
 }
 
-/** Returns null when the required roles (Task + Start or End) are missing: the landing page is shown instead. */
+function describeSample(c: ColumnData | undefined, test: (v: PrimitiveValue) => boolean): string {
+    if (!c) {
+        return "";
+    }
+    for (const v of c.values) {
+        if (v !== null && v !== undefined && v !== "" && !test(v)) {
+            const type = v instanceof Date ? "Date" : typeof v;
+            return ` Sample value: "${v instanceof Date ? v.toString() : String(v)}" (${type}).`;
+        }
+    }
+    return "";
+}
+
+function emptyModel(diagnostic: string, notes: string[], columnNames?: GanttModel["columnNames"]): GanttModel {
+    return {
+        tasks: [], groups: [], links: [], hasGroups: false, hasProgress: false, hasIcons: false, hasLabelField: false,
+        hasOwner: false, hasStatus: false, hasHighlights: false, minMs: Date.now(), maxMs: Date.now() + DAY_MS, skipped: 0,
+        columnNames: columnNames || { task: "", start: "", end: "", progress: "", group: "", label: "", owner: "", status: "", deadline: "" },
+        diagnostic, notes
+    };
+}
+
+/**
+ * Builds the task model. Returns null only when nothing is bound at all (landing page).
+ * When fields are bound but nothing can be drawn, the model has no tasks and a `diagnostic` explaining why.
+ */
 export function buildModel(dataView: DataView | undefined, host: IVisualHost, opts: ModelOptions): GanttModel | null {
-    if (!dataView || !dataView.categorical || !dataView.categorical.categories || !dataView.categorical.categories.length) {
+    if (!dataView) {
         return null;
     }
-    const cols = mapRoles(dataView);
-    if (!cols.task || (!cols.start && !cols.end)) {
+    const src = readSource(dataView);
+    if (!src) {
         return null;
+    }
+    const notes: string[] = [];
+    dateLocale = host.locale || "en-US";
+    const cols = mapRoles(src.columns, notes);
+    dateOrderOverride = detectDateOrder([cols.start, cols.end, cols.deadline]);
+    const bound = src.columns.filter(c => c.source.roles && Object.keys(c.source.roles).some(r => c.source.roles[r]));
+    if (!bound.length) {
+        return null;
+    }
+    const nameOf = (c?: ColumnData) => c ? c.source.displayName : "";
+    const names = {
+        task: nameOf(cols.task), start: nameOf(cols.start), end: nameOf(cols.end),
+        progress: nameOf(cols.progress), group: nameOf(cols.group), label: nameOf(cols.label),
+        owner: nameOf(cols.owner), status: nameOf(cols.status), deadline: nameOf(cols.deadline)
+    };
+    if (!cols.task) {
+        return emptyModel("Task is not bound. Add a field to Task (one row per task).", notes, names);
+    }
+    if (!cols.start && !cols.end) {
+        return emptyModel("Add a field to Start date and/or End date (bound so far: " + bound.map(c => c.source.displayName).join(", ") + ").", notes, names);
+    }
+    if (src.n === 0) {
+        return emptyModel("The bound fields returned no rows. Check report, page and visual filters.", notes, names);
     }
     const locale = host.locale || "en-US";
     const taskCol = cols.task;
-    const n = taskCol.values.length;
-    const categories = dataView.categorical.categories;
-    const valueCols = dataView.categorical.values || [];
-    const highlightCols = valueCols.filter(c => !!c.highlights);
+    const n = src.n;
+    const highlightCols = src.columns.filter(c => !!c.highlights);
     const hasHighlights = highlightCols.length > 0;
 
     // Progress scale auto-detect: any value > 1 means the field is 0-100.
@@ -397,7 +734,7 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
         }
 
         // Conditional formatting (fx) results arrive on the category column objects for each row.
-        const objects: DataViewObjects | undefined = categories[0].objects ? categories[0].objects[i] : undefined;
+        const objects: DataViewObjects | undefined = src.rowObjects(i);
         const cf = {
             fill: objColor(objects, "bars", "fill"),
             progressFill: objColor(objects, "bars", "progressFill"),
@@ -412,7 +749,7 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
             tooltipFields.push({ displayName: tc.source.displayName, value: formatValue(tc.values[i], tc.source, locale) });
         }
 
-        const selectionId = host.createSelectionIdBuilder().withCategory(taskCol, i).createSelectionId();
+        const selectionId = src.selection(host, i);
 
         tasks.push({
             index: i, id, name, group, owner, statusText, statusKey, completed, overdue, atRisk, daysLeft, deadlineMs, deadlineDrawMs, elapsed,
@@ -498,7 +835,31 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
         }
     }
 
-    const nameOf = (c?: DataViewValueColumn | DataViewCategoryColumn) => c ? c.source.displayName : "";
+    if (tasks.length) {
+        const ok = (v: PrimitiveValue) => coerceDate(v) !== null;
+        for (const [label, c, nm] of [["Start date", cols.start, names.start], ["End date", cols.end, names.end]] as [string, ColumnData | undefined, string][]) {
+            if (c && !c.values.some(ok)) {
+                notes.push(`${label} values (${nm}) could not be read as dates and were ignored.` + describeSample(c, ok));
+            }
+        }
+    }
+    let diagnostic: string | null = null;
+    if (!tasks.length) {
+        const isDate = (v: PrimitiveValue) => coerceDate(v) !== null;
+        const parts: string[] = [];
+        if (cols.start && !cols.start.values.some(isDate)) {
+            parts.push(`Start date values (${names.start}) could not be read as dates.` + describeSample(cols.start, isDate));
+        }
+        if (cols.end && !cols.end.values.some(isDate)) {
+            parts.push(`End date values (${names.end}) could not be read as dates.` + describeSample(cols.end, isDate));
+        }
+        if (!parts.length) {
+            parts.push("None of the " + n + " rows has a readable Start or End date (all blank).");
+        }
+        parts.push("Tip: bind the plain date column (not the Date Hierarchy) or convert text to a Date type in Power Query.");
+        diagnostic = parts.join(" ");
+    }
+
     return {
         tasks, groups, links,
         hasGroups: groups.length > 0,
@@ -511,10 +872,8 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
         minMs: isFinite(minMs) ? minMs : Date.now(),
         maxMs: isFinite(maxMs) ? maxMs : Date.now() + DAY_MS,
         skipped,
-        columnNames: {
-            task: nameOf(cols.task), start: nameOf(cols.start), end: nameOf(cols.end),
-            progress: nameOf(cols.progress), group: nameOf(cols.group), label: nameOf(cols.label),
-            owner: nameOf(cols.owner), status: nameOf(cols.status), deadline: nameOf(cols.deadline)
-        }
+        columnNames: names,
+        diagnostic,
+        notes
     };
 }

@@ -46,7 +46,7 @@
     },
     createSelectionIdBuilder: function () {
       var key = "";
-      return { withCategory: function (c, i) { key = "row" + i; return this; }, withMeasure: function () { return this; }, withSeries: function () { return this; }, createSelectionId: function () { return makeId(key); } };
+      return { withCategory: function (c, i) { key = "row" + i; return this; }, withMeasure: function (m) { key = String(m); return this; }, withTable: function (t, i) { key = "row" + i; return this; }, withSeries: function () { return this; }, createSelectionId: function () { return makeId(key); } };
     },
     createSelectionManager: function () {
       return {

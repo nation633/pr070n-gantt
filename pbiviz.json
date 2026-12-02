@@ -4,7 +4,7 @@
         "displayName": "PR070N Gantt",
         "guid": "pr070nGanttA3F9C2D17B4E4E6A9C51D2E8F0B7A615",
         "visualClassName": "Visual",
-        "version": "1.1.0.0",
+        "version": "1.1.1.0",
         "description": "Gantt chart for project plans: tasks with start and end dates, progress fill, milestones, finish-to-start dependency arrows, collapsible groups, today line, day/week/month zoom, bundled icons, custom data labels and conditional formatting. Works offline, no external calls.",
         "supportUrl": "https://github.com/nation633/pr070n-gantt/issues",
         "gitHubUrl": "https://github.com/nation633/pr070n-gantt"
@@ -22,5 +22,5 @@
     "capabilities": "capabilities.json",
     "dependencies": null,
     "stringResources": [],
-    "version": "1.1.0.0"
+    "version": "1.1.1.0"
 }

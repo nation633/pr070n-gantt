@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.1.0 (2026-12-02)
+
+Fix: the visual showed the landing page in Power BI Desktop even with Task, Start date and End date bound.
+
+- **Root cause:** the data mapping was *categorical*. Only Task was a category; Group, Owner, Task ID, Start and End were bound under `values`. Desktop does not return plain grouping or date columns there: it aggregates them or leaves them out. Start/End were therefore missing and the visual fell back to the landing page. The local harness fed it an idealised shape that Desktop never produces, which is why it was not caught.
+- The mapping is now a **table** (one row per distinct combination of the bound fields, columns untouched, measures such as Progress allowed alongside). Roles are found from `column.roles`. Categorical DataViews are still read, for hosts that send them.
+- Dates are read from Date objects, ISO and datetime text, `yyyy/mm/dd`, `dd/mm/yyyy` (day/month order detected from the column, otherwise from the locale), `15 Jan 2026`, `January 15, 2026`, `yyyymmdd` numbers, epoch seconds or milliseconds and Excel/DAX serial numbers.
+- A date hierarchy (Year/Quarter/Month/Day) bound to one field is rebuilt into a date. Prefer the plain date field.
+- Only rows without any readable date are skipped; the visual never drops the whole chart.
+- The landing page appears only when nothing is bound. If fields are bound but nothing can be drawn, a message names the field that failed (for example: Start date values could not be read as dates, with a sample value). Rendering errors are shown the same way.
+- Segmented data (`fetchMoreData`) is requested after the first render.
+- Progress accepts 0-1, 0-100, "45%" and comma decimals.
+- New test: `tools/desktop-tests.mjs` (18 Desktop-shaped cases, results in `docs/desktop-tests.json`).
+
 ## 1.1.0.0 (2026-12-02)
 
 Status-tracker design refresh. Every 1.0 feature (fx, icons, data labels, selection, keyboard, high contrast) is kept.

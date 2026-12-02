@@ -132,3 +132,21 @@ Format pane:
 - **Indicators**: deadline diamond, completed check, overdue extension, at-risk warning.
 - **Bars → Shading mode**: time elapsed (default), progress or none.
 - **Legend**: show, show note, font size.
+
+
+## Troubleshooting: nothing is drawn
+
+| Message | What to do |
+|---|---|
+| Landing page ("Add a field to Task") | No field is bound yet. |
+| Task is not bound | Add a field to **Task**. |
+| Add a field to Start date and/or End date | Bind at least one date field. |
+| Start/End date values could not be read as dates (sample value shown) | Change the column type to Date in Power Query, or bind the plain date column. Text such as `15/01/2026`, `2026-01-15`, `15 Jan 2026` is accepted. |
+| The bound fields returned no rows | Check report, page and visual filters. |
+
+Tips:
+
+- Bind the plain date column. If Power BI adds a Date Hierarchy (Year, Quarter, Month, Day), the visual rebuilds the date from the levels, but the plain field is exact.
+- Progress can be a column or a DAX measure (0-1 or 0-100).
+- Each distinct combination of the bound fields is one row. Add a Task ID if two tasks share a name.
+- After a data refresh, if the chart is blank, remove and re-add Start date and End date.
