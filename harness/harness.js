@@ -106,17 +106,18 @@
     var vals = [];
     if (!opt.noId) vals.push(col("TaskID", "taskId", { text: true }, rows.map(function (r) { return r.TaskID; })));
     if (opt.group !== null) vals.push(col(opt.group || "Phase", "group", { text: true }, rows.map(function (r) { return r[opt.group || "Phase"]; })));
+    if (rows[0].Owner !== undefined) vals.push(col("Owner", "owner", { text: true }, rows.map(function (r) { return r.Owner; })));
+    if (rows[0].Status !== undefined) vals.push(col("Status", "status", { text: true }, rows.map(function (r) { return r.Status; })));
     vals.push(col("Start", "start", { dateTime: true }, rows.map(function (r) { return d(r.Start); })));
     vals.push(col("End", "end", { dateTime: true }, rows.map(function (r) { return d(r.End); })));
     var prog = col("Progress", "progress", { numeric: true }, rows.map(function (r) { return r.Progress === "" ? null : +r.Progress; }), { isMeasure: true });
     if (opt.highlight) prog.highlights = rows.map(function (r) { return r.Owner === opt.highlight ? +r.Progress : null; });
     vals.push(prog);
+    if (rows[0].Deadline !== undefined) vals.push(col("Deadline", "deadline", { dateTime: true }, rows.map(function (r) { return r.Deadline ? d(r.Deadline) : null; })));
     vals.push(col("Milestone", "milestone", { numeric: true }, rows.map(function (r) { return +r.Milestone; })));
     vals.push(col("Predecessors", "predecessor", { text: true }, rows.map(function (r) { return r.Predecessors; })));
     if (!opt.noIcon) vals.push(col("Icon", "icon", { text: true }, rows.map(function (r) { return r.Icon; })));
     vals.push(col("Budget", "label", { numeric: true }, rows.map(function (r) { return +r.Budget; }), { isMeasure: true }));
-    vals.push(col("Owner", "tooltips", { text: true }, rows.map(function (r) { return r.Owner; })));
-    vals.push(col("Status", "tooltips", { text: true }, rows.map(function (r) { return r.Status; })));
     vals.push(col("Notes", "tooltips", { text: true }, rows.map(function (r) { return r.Notes; })));
     vals.grouped = function () { return [{ values: vals }]; };
     var columns = [cat.source].concat(vals.map(function (v) { return v.source; }));
@@ -139,7 +140,8 @@
     highcontrast: { title: "High contrast mode", objects: { timeline: { zoom: "week" } } },
     keyboard: { title: "Keyboard focus (arrow keys / Enter)", objects: { timeline: { zoom: "week" } }, focus: 4 },
     empty: { title: "Landing page (no data yet)", empty: true },
-    large: { title: "2,000 tasks, 40 groups (virtualised rendering)", large: true, objects: { timeline: { zoom: "month" }, dataLabels: { show: false }, rows: { rowHeight: 22 } } }
+    large: { title: "2,000 tasks, 40 groups (virtualised rendering)", large: true, objects: { timeline: { zoom: "month" }, dataLabels: { show: false }, rows: { rowHeight: 22 } } },
+    ref: { title: "Delivery tracker by workstream", ref: true, group: "Project", objects: { timeline: { zoom: "week", showToolbar: false }, rows: { groupSort: "data" }, dataLabels: { content: "progress" } } }
   };
   var sc = S[scenarioName] || S.overview;
   window.__scenarios = Object.keys(S);
@@ -163,7 +165,7 @@
   window.__visual = visual;
   selectCb = selectCb || function () {};
 
-  var rows = sc.large ? parseCsv(window.LARGE_CSV) : sample;
+  var rows = sc.large ? parseCsv(window.LARGE_CSV) : (sc.ref ? parseCsv(window.REF_CSV) : sample);
   var dv = sc.empty ? null : buildDataView(rows, { group: sc.group === undefined ? "Phase" : sc.group, objects: sc.objects, cf: sc.cf, highlight: sc.highlight });
   var t0 = performance.now();
   visual.update({ dataViews: dv ? [dv] : [], viewport: { width: vw, height: vh }, type: 2 });

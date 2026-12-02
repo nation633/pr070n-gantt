@@ -114,3 +114,21 @@ AppSource needs a sample .pbix that works offline. Power BI Desktop is Windows-o
 - Only finish-to-start arrows are drawn in v1.
 - Each task row is one bar. To show several bars on one line (for example, by resource), give the tasks the same Group and collapse it to see the summary bar.
 - Dates are shown in the report locale and the viewer's local time zone.
+
+
+## Status tracker fields (1.1)
+
+| Field well | Purpose |
+|---|---|
+| Owner | Shown in the Owner column and tooltip. |
+| Status | Text such as In Progress / Testing / Overdue / Completed. Synonyms are recognised: Done, Late, QA, UAT, Active, On track. Drives bar and pill colours. |
+| Deadline | Optional. Draws the deadline diamond; defaults to End. Overdue = not completed and deadline before today. |
+| Days left | Optional numeric override for the Days left column. |
+
+Format pane:
+
+- **Status**: names and colours per state, plus pill colour (fx).
+- **Grid columns**: show/width per column, at-risk threshold and colours.
+- **Indicators**: deadline diamond, completed check, overdue extension, at-risk warning.
+- **Bars → Shading mode**: time elapsed (default), progress or none.
+- **Legend**: show, show note, font size.

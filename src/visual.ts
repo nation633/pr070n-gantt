@@ -17,7 +17,7 @@ import { timeDay, timeMonday, timeMonth, timeYear, TimeInterval } from "d3-time"
 import "./../style/visual.less";
 
 import { GanttSettingsModel, ZOOM_ITEMS } from "./settings";
-import { buildModel, GanttModel, GanttTask, GanttGroup, DAY_MS } from "./model";
+import { buildModel, GanttModel, GanttTask, GanttGroup, DAY_MS, StatusKey, StatusNames } from "./model";
 import { ICON_PATHS, ResolvedIcon } from "./icons";
 
 import VisualConstructorOptions = powerbi.extensibility.visual.VisualConstructorOptions;
@@ -52,6 +52,13 @@ interface Palette {
     groupBg: string;
 }
 
+interface GridColumn {
+    key: "task" | "owner" | "status" | "days";
+    title: string;
+    x: number;
+    w: number;
+}
+
 interface TickPlan {
     top: TimeInterval;
     topFmt: Intl.DateTimeFormat;
@@ -61,6 +68,7 @@ interface TickPlan {
 
 const TOOLBAR_H = 30;
 const HEADER_H = 44;
+const LEGEND_H = 30;
 let instanceCounter = 0;
 
 export class Visual implements IVisual {
@@ -75,6 +83,9 @@ export class Visual implements IVisual {
     private scroller: HTMLDivElement;
     private sizer: HTMLDivElement;
     private landing: HTMLDivElement;
+    private legend: HTMLDivElement;
+    private columns: GridColumn[] = [];
+    private todayMs = Date.now();
     private svg: AnySel;
     private layers: { [name: string]: AnySel } = {};
 
@@ -145,6 +156,7 @@ export class Visual implements IVisual {
         const chart = this.svg.append("g").attr("class", "chart").attr("clip-path", `url(#${this.uid}-chart)`);
         this.layers.bg = chart.append("g").attr("class", "layer-bg");
         this.layers.groupBars = chart.append("g").attr("class", "layer-groups");
+        this.layers.todayLine = chart.append("g").attr("class", "layer-today-line");
         this.layers.deps = chart.append("g").attr("class", "layer-deps");
         this.layers.bars = chart.append("g").attr("class", "layer-bars");
         this.layers.today = chart.append("g").attr("class", "layer-today");
@@ -153,6 +165,10 @@ export class Visual implements IVisual {
         this.layers.headerTicks = this.layers.header.append("g").attr("clip-path", `url(#${this.uid}-head)`);
         this.layers.list = this.svg.append("g").attr("class", "layer-list");
         this.layers.corner = this.svg.append("g").attr("class", "layer-corner");
+
+        this.legend = document.createElement("div");
+        this.legend.className = "gantt-legend";
+        container.appendChild(this.legend);
 
         this.landing = document.createElement("div");
         this.landing.className = "gantt-landing";
@@ -195,7 +211,10 @@ export class Visual implements IVisual {
             this.model = buildModel(dataView, this.host, {
                 endInclusive: this.settings.timeline.endInclusive.value,
                 sortBy: String(this.settings.rows.sortBy.value ? this.settings.rows.sortBy.value.value : "start"),
-                groupSort: String(this.settings.rows.groupSort.value ? this.settings.rows.groupSort.value.value : "name")
+                groupSort: String(this.settings.rows.groupSort.value ? this.settings.rows.groupSort.value.value : "name"),
+                todayMs: this.todayMs = Date.now(),
+                atRiskDays: Math.max(0, this.settings.grid.atRiskDays.value),
+                statusNames: this.statusNames()
             });
             this.applyFormattingPaneVisibility();
 
@@ -203,6 +222,7 @@ export class Visual implements IVisual {
             this.landing.style.display = empty ? "flex" : "none";
             this.scroller.style.display = empty ? "none" : "block";
             this.toolbar.style.display = !empty && this.settings.timeline.showToolbar.value ? "flex" : "none";
+            this.legend.style.display = !empty && this.settings.legend.show.value ? "flex" : "none";
             this.viewW = Math.max(50, options.viewport.width);
             this.viewH = Math.max(50, options.viewport.height);
             if (empty) {
@@ -219,6 +239,7 @@ export class Visual implements IVisual {
             this.syncSelection(this.selectionManager.getSelectionIds() as ISelectionId[], false);
             this.buildRows();
             this.buildToolbar();
+            this.buildLegend();
             this.layout();
             this.renderAll();
             this.events.renderingFinished(options);
@@ -272,8 +293,8 @@ export class Visual implements IVisual {
         }
         return {
             highContrast: false, foreground: "#252423", background: "#FFFFFF", selected: "#252423",
-            text: this.settings.rows.fontColor.value.value || "#252423", subtleText: "#605E5C", grid: "#E1DFDD",
-            stripe: "#FAF9F8", weekend: "#F3F2F1", headerBg: "#FFFFFF",
+            text: this.settings.rows.fontColor.value.value || "#252423", subtleText: "#6B7280", grid: "#E8EAED",
+            stripe: "#FFFFFF", weekend: "#F7F7F7", headerBg: "#FFFFFF",
             groupBg: this.settings.rows.groupHeaderFill.value.value || "#F3F2F1"
         };
     }
@@ -292,6 +313,11 @@ export class Visual implements IVisual {
         const custom = !!s.dataLabels.content.value && s.dataLabels.content.value.value === "custom";
         s.dataLabels.displayUnits.visible = custom;
         s.dataLabels.formatString.visible = custom;
+        s.grid.showOwner.visible = !m || m.hasOwner;
+        s.grid.ownerWidth.visible = (!m || m.hasOwner) && s.grid.showOwner.value;
+        s.grid.showStatus.visible = !m || m.hasStatus;
+        s.grid.statusWidth.visible = (!m || m.hasStatus) && s.grid.showStatus.value;
+        s.grid.daysWidth.visible = s.grid.showDaysLeft.value;
     }
 
     private buildLanding(): void {
@@ -410,13 +436,45 @@ export class Visual implements IVisual {
 
     // ---------------------------------------------------------------- layout
 
+    /** Left grid columns. Widths shrink proportionally when they would take more than 65% of the visual. */
+    private buildColumns(): GridColumn[] {
+        const g = this.settings.grid;
+        const m = this.model;
+        const cols: GridColumn[] = [];
+        const taskW = Math.max(0, this.settings.rows.labelWidth.value);
+        if (taskW <= 0) {
+            return cols;
+        }
+        cols.push({ key: "task", title: g.taskTitle.value || this.t("Col_Task", "Project / Task"), x: 0, w: taskW });
+        if (m && m.hasOwner && g.showOwner.value) {
+            cols.push({ key: "owner", title: m.columnNames.owner || this.t("Col_Owner", "Owner"), x: 0, w: g.ownerWidth.value });
+        }
+        if (m && m.hasStatus && g.showStatus.value) {
+            cols.push({ key: "status", title: m.columnNames.status || this.t("Col_Status", "Status"), x: 0, w: g.statusWidth.value });
+        }
+        if (g.showDaysLeft.value) {
+            cols.push({ key: "days", title: this.t("Col_Days", "Days left"), x: 0, w: g.daysWidth.value });
+        }
+        const total = cols.reduce((a, c) => a + c.w, 0);
+        const max = Math.floor(this.viewW * 0.65);
+        const k = total > max ? max / total : 1;
+        let x = 0;
+        for (const c of cols) {
+            c.w = Math.floor(c.w * k);
+            c.x = x;
+            x += c.w;
+        }
+        return cols;
+    }
+
     private layout(): void {
-        const toolbarH = this.settings.timeline.showToolbar.value ? TOOLBAR_H : 0;
+        const toolbarH = (this.settings.timeline.showToolbar.value ? TOOLBAR_H : 0) + (this.settings.legend.show.value ? LEGEND_H : 0);
         this.scroller.style.height = Math.max(0, this.viewH - toolbarH) + "px";
         this.scroller.style.width = this.viewW + "px";
 
         this.rowH = Math.max(16, this.settings.rows.rowHeight.value);
-        this.labelW = Math.min(Math.max(0, this.settings.rows.labelWidth.value), Math.floor(this.viewW * 0.6));
+        this.columns = this.buildColumns();
+        this.labelW = this.columns.length ? this.columns[this.columns.length - 1].x + this.columns[this.columns.length - 1].w : 0;
 
         const m = this.model;
         const span = Math.max(DAY_MS, m.maxMs - m.minMs);
@@ -568,6 +626,14 @@ export class Visual implements IVisual {
             .attr("fill", r => this.rows[r].kind === "group" ? pal.groupBg : (r % 2 ? pal.stripe : pal.background))
             .attr("stroke", pal.highContrast ? pal.foreground : null)
             .attr("stroke-width", pal.highContrast ? 0.5 : null);
+        const lineRows = this.settings.bars.showRowLines.value && !pal.highContrast ? visibleRows : [];
+        layer.selectAll<SVGLineElement, number>("line.row-line")
+            .data(lineRows, (r: number) => String(r))
+            .join("line")
+            .attr("class", "row-line")
+            .attr("x1", 0).attr("x2", w)
+            .attr("y1", r => Math.round(this.rowY(r) + this.rowH) - 0.5).attr("y2", r => Math.round(this.rowY(r) + this.rowH) - 0.5)
+            .attr("stroke", "#EEF0F2");
 
         const pxPerDay = this.pxPerMs * DAY_MS;
         const weekends: Date[] = [];
@@ -599,6 +665,17 @@ export class Visual implements IVisual {
             .attr("stroke-dasharray", pal.highContrast ? "2,4" : null);
     }
 
+    private statusColor(key: string): string {
+        const st = this.settings.status;
+        switch (key) {
+            case "inProgress": return st.inProgressColor.value.value || "#1F9E8F";
+            case "testing": return st.testingColor.value.value || "#3B82D6";
+            case "overdue": return st.overdueColor.value.value || "#E04A4A";
+            case "completed": return st.completedColor.value.value || "#2F6B4A";
+            default: return st.otherColor.value.value || "#8A8886";
+        }
+    }
+
     private barColor(t: GanttTask): string {
         const pal = this.palette;
         if (pal.highContrast) {
@@ -607,10 +684,17 @@ export class Visual implements IVisual {
         if (t.cf.fill) {
             return t.cf.fill;
         }
+        if (this.settings.bars.colorByStatus.value && (this.model.hasStatus || this.model.hasProgress)) {
+            return this.statusColor(t.statusKey);
+        }
         if (this.settings.bars.colorByGroup.value && t.group !== null && this.groupColors.has(t.group)) {
             return this.groupColors.get(t.group);
         }
         return this.settings.bars.fill.value.value || "#118DFF";
+    }
+
+    private pillColor(t: GanttTask): string {
+        return t.cf.pillFill || this.settings.status.pillFill.value.value || t.cf.fill || this.statusColor(t.statusKey);
     }
 
     private progressColor(t: GanttTask, base: string): string {
@@ -634,20 +718,25 @@ export class Visual implements IVisual {
         const barH = Math.max(4, Math.round(rowH * s.bars.barHeight.value / 100));
         const radius = Math.min(s.bars.cornerRadius.value, barH / 2);
         const msSize = Math.min(rowH * 0.7, barH + 6);
-        const showProgress = s.bars.showProgress.value && this.model.hasProgress;
+        const shading = String(s.bars.shadingMode.value ? s.bars.shadingMode.value.value : "elapsed");
+        const showShade = shading !== "none" && (shading === "elapsed" || (s.bars.showProgress.value && this.model.hasProgress));
         const labelsOn = s.dataLabels.show.value;
         const iconsOn = s.icons.show.value;
         const iconPos = String(s.icons.position.value ? s.icons.position.value.value : "end");
         const iconSize = s.icons.size.value;
         const labelFont = s.dataLabels.font;
         const labelSize = labelFont.fontSize.value;
-        const labelPos = String(s.dataLabels.position.value ? s.dataLabels.position.value.value : "outside");
+        const labelPos = String(s.dataLabels.position.value ? s.dataLabels.position.value.value : "insideDone");
         const defaultLabelColor = s.dataLabels.color.value.value || "#605E5C";
         const autoContrast = defaultLabelColor.toUpperCase() === "#605E5C";
         const msIconName = String(s.icons.milestoneIcon.value ? s.icons.milestoneIcon.value.value : "none");
         const msDefaultIcon: ResolvedIcon | null = ICON_PATHS[msIconName] ? { path: ICON_PATHS[msIconName] } : null;
+        const ind = s.indicators;
+        const overdueColor = pal.highContrast ? pal.foreground : this.statusColor("overdue");
+        const warnColor = pal.highContrast ? pal.foreground : (ind.warningColor.value.value || "#F28C28");
         const hitW = Math.max(0, (this.t1 - this.t0) * this.pxPerMs);
         const hitX = this.labelW - this.scroller.scrollLeft;
+        const xToday = this.x(this.todayMs);
 
         const taskRows = visibleRows.filter(r => this.rows[r].kind === "task");
         const sel = this.layers.bars.selectAll<SVGGElement, number>("g.task")
@@ -655,9 +744,11 @@ export class Visual implements IVisual {
             .join(enter => {
                 const g = enter.append("g").attr("class", "task");
                 g.append("rect").attr("class", "hit").attr("fill", "transparent");
+                g.append("g").attr("class", "ext");
                 g.append("rect").attr("class", "bar");
                 g.append("rect").attr("class", "progress");
                 g.append("path").attr("class", "milestone");
+                g.append("g").attr("class", "marks");
                 g.append("g").attr("class", "icon");
                 g.append("text").attr("class", "label").attr("dy", "0.35em");
                 g.append("rect").attr("class", "focus-ring").attr("fill", "none").attr("stroke-width", 1.5).attr("stroke-dasharray", "3,2");
@@ -675,53 +766,100 @@ export class Visual implements IVisual {
             const x1 = ms ? x0 : Math.max(x0 + 2, self.x(t.endMs));
             const color = self.barColor(t);
             const selected = self.selectedKeys.has(t.selectionId.getKey());
-            const outline = pal.highContrast ? (selected ? pal.selected : pal.foreground) : (selected ? pal.selected : null);
+            const outline = pal.highContrast ? (selected ? pal.selected : pal.foreground) : (selected ? "#1F2933" : null);
             g.attr("opacity", self.isDimmed(t) ? 0.35 : 1)
                 .attr("aria-label", self.ariaLabel(t))
                 .attr("aria-selected", selected ? "true" : "false");
-
             g.select(".hit").attr("x", hitX).attr("y", y).attr("width", hitW).attr("height", rowH);
+
+            // Shading: darker = elapsed time (or work completed), lighter tint = remaining.
+            let frac = 1;
+            if (showShade) {
+                frac = shading === "elapsed" ? t.elapsed : (t.progress || 0);
+            }
+            const light = pal.highContrast ? pal.background : (showShade ? (t.cf.progressFill ? color : shade(color, 0.68)) : color);
+            const dark = pal.highContrast ? pal.foreground : (showShade ? (t.cf.progressFill || s.bars.progressFill.value.value || color) : color);
+            const doneW = Math.max(0, (x1 - x0) * frac);
             g.select(".bar")
                 .attr("display", ms ? "none" : null)
                 .attr("x", x0).attr("y", cy - barH / 2).attr("width", x1 - x0).attr("height", barH)
                 .attr("rx", radius).attr("ry", radius)
-                .attr("fill", color)
+                .attr("fill", light)
                 .attr("stroke", outline)
                 .attr("stroke-width", outline ? 1.5 : null);
-            const p = t.progress;
             g.select(".progress")
-                .attr("display", ms || !showProgress || p === null || p <= 0 ? "none" : null)
-                .attr("x", x0).attr("y", cy - barH / 2).attr("width", Math.max(0, (x1 - x0) * (p || 0))).attr("height", barH)
+                .attr("display", ms || !showShade || doneW <= 0 ? "none" : null)
+                .attr("x", x0).attr("y", cy - barH / 2).attr("width", doneW).attr("height", barH)
                 .attr("rx", radius).attr("ry", radius)
-                .attr("fill", self.progressColor(t, color));
+                .attr("fill", dark);
 
-            const msColor = pal.highContrast ? pal.foreground : (t.cf.milestoneFill || s.bars.milestoneFill.value.value || "#E66C37");
+            const msColor = pal.highContrast ? pal.foreground : (t.cf.milestoneFill || (s.bars.colorByStatus.value && self.model.hasStatus ? color : (s.bars.milestoneFill.value.value || "#E66C37")));
             g.select(".milestone")
                 .attr("display", ms ? null : "none")
-                .attr("d", `M${x0},${cy - msSize / 2} L${x0 + msSize / 2},${cy} L${x0},${cy + msSize / 2} L${x0 - msSize / 2},${cy} Z`)
+                .attr("d", diamondPath(x0, cy, msSize / 2))
                 .attr("fill", msColor)
-                .attr("stroke", selected ? pal.selected : (pal.highContrast ? pal.background : null))
-                .attr("stroke-width", selected || pal.highContrast ? 1.5 : null);
+                .attr("stroke", selected ? "#1F2933" : (pal.highContrast ? pal.background : "#FFFFFF"))
+                .attr("stroke-width", 1.5);
 
-            // Icon: data-driven (Icon role) or default milestone icon.
+            // Status indicators: deadline diamond, overdue extension, completed badge, at-risk warning.
+            const ext = g.select<SVGGElement>(".ext");
+            const marks = g.select<SVGGElement>(".marks");
+            ext.selectAll("*").remove();
+            marks.selectAll("*").remove();
+            let endX = ms ? x0 + msSize / 2 : x1;
+            const dHalf = Math.max(5, barH * 0.55);
+            const xd = ms ? x0 : self.x(t.deadlineDrawMs);
+            if (!ms && t.overdue && ind.showOverdueExtension.value && xToday > xd + dHalf) {
+                const rr = Math.max(6, barH / 2 + 1);
+                ext.append("line")
+                    .attr("x1", Math.max(x1, xd)).attr("x2", xToday - rr).attr("y1", cy).attr("y2", cy)
+                    .attr("stroke", overdueColor).attr("stroke-width", 1.75).attr("stroke-dasharray", "5,3");
+                marks.append("circle").attr("cx", xToday).attr("cy", cy).attr("r", rr).attr("fill", overdueColor).attr("stroke", "#FFFFFF").attr("stroke-width", 1.25);
+                marks.append("text").attr("x", xToday).attr("y", cy).attr("dy", "0.36em").attr("text-anchor", "middle")
+                    .attr("fill", pal.highContrast ? pal.background : "#FFFFFF").style("font-size", Math.round(rr * 1.5) + "px").style("font-weight", "700").text("!");
+                endX = Math.max(endX, xToday + rr);
+            }
+            if (!ms && !t.completed && ind.showDeadline.value) {
+                const dc = t.overdue ? overdueColor : (pal.highContrast ? pal.foreground : color);
+                marks.append("path").attr("class", "deadline").attr("d", diamondPath(xd, cy, dHalf))
+                    .attr("fill", dc).attr("stroke", pal.highContrast ? pal.background : "#FFFFFF").attr("stroke-width", 1.5);
+                endX = Math.max(endX, xd + dHalf);
+            }
+            if (!ms && t.completed && ind.showCompletedCheck.value) {
+                const rr = Math.max(6, barH / 2 + 2);
+                const cx = x1;
+                marks.append("circle").attr("cx", cx).attr("cy", cy).attr("r", rr)
+                    .attr("fill", pal.highContrast ? pal.background : "#FFFFFF").attr("stroke", pal.highContrast ? pal.foreground : color).attr("stroke-width", 1.75);
+                marks.append("path")
+                    .attr("d", `M${cx - rr * 0.45},${cy + rr * 0.02} L${cx - rr * 0.1},${cy + rr * 0.38} L${cx + rr * 0.5},${cy - rr * 0.35}`)
+                    .attr("fill", "none").attr("stroke", pal.highContrast ? pal.foreground : color).attr("stroke-width", Math.max(1.6, rr * 0.28))
+                    .attr("stroke-linecap", "round").attr("stroke-linejoin", "round");
+                endX = Math.max(endX, cx + rr);
+            }
+            if (!ms && t.atRisk && !t.overdue && ind.showAtRiskWarning.value) {
+                const sz = Math.max(10, Math.min(rowH - 6, barH + 4));
+                const wx = Math.max(endX, xd + dHalf) + 3;
+                drawIcon(marks, { path: ICON_PATHS.warning }, wx, cy - sz / 2, sz, warnColor);
+                endX = wx + sz;
+            }
+
+            // Icon from the Icon field (or default milestone icon).
             const iconG = g.select<SVGGElement>(".icon");
             iconG.selectAll("*").remove();
             const icon = t.icon || (ms ? msDefaultIcon : null);
-            const half = ms ? msSize / 2 : 0;
             let offStart = 0;
-            let offEnd = 0;
             let offInside = 0;
             if (iconsOn && icon && iconPos !== "taskList") {
                 let ix: number;
                 if (iconPos === "start") {
-                    ix = x0 - half - 3 - iconSize;
+                    ix = x0 - (ms ? msSize / 2 : 0) - 3 - iconSize;
                     offStart = iconSize + 3;
                 } else if (iconPos === "inside" && !ms) {
                     ix = x0 + 3;
                     offInside = iconSize + 3;
                 } else {
-                    ix = x1 + half + 3;
-                    offEnd = iconSize + 3;
+                    ix = endX + 3;
+                    endX = ix + iconSize;
                 }
                 const iconColor = pal.highContrast ? pal.foreground : (t.cf.iconColor || s.icons.color.value.value || "#605E5C");
                 drawIcon(iconG, icon, ix, cy - iconSize / 2, iconSize, iconColor);
@@ -733,30 +871,42 @@ export class Visual implements IVisual {
             if (!text) {
                 label.attr("display", "none");
             } else {
-                const approxW = text.length * labelSize * 1.333 * 0.55;
+                const approxW = text.length * labelSize * 1.333 * 0.56;
                 let pos = labelPos;
+                if (pos === "insideDone" && (ms || approxW + 8 > (showShade ? doneW : x1 - x0))) {
+                    pos = !ms && approxW + 10 + offInside <= x1 - x0 ? "insideStart" : "outside";
+                }
                 if ((pos === "insideStart" || pos === "insideEnd") && (ms || approxW + 10 + offInside > x1 - x0)) {
                     pos = "outside";
                 }
                 let lx: number;
                 let anchor: string;
                 switch (pos) {
-                    case "insideStart": lx = x0 + 5 + offInside; anchor = "start"; break;
-                    case "insideEnd": lx = x1 - 5; anchor = "end"; break;
-                    case "left": lx = x0 - half - 4 - offStart; anchor = "end"; break;
-                    default: lx = x1 + half + 4 + offEnd; anchor = "start";
+                    case "insideDone": lx = x0 + (showShade ? doneW : x1 - x0) / 2; anchor = "middle"; break;
+                    case "insideStart": lx = x0 + 6 + offInside; anchor = "start"; break;
+                    case "insideEnd": lx = x1 - 6; anchor = "end"; break;
+                    case "left": lx = x0 - (ms ? msSize / 2 : 0) - 4 - offStart; anchor = "end"; break;
+                    default: lx = endX + 5; anchor = "start";
                 }
-                const inside = pos === "insideStart" || pos === "insideEnd";
                 let fill = pal.highContrast ? pal.foreground : (t.cf.labelColor || defaultLabelColor);
-                if (!pal.highContrast && inside && !t.cf.labelColor && autoContrast) {
-                    fill = contrastText(p !== null && showProgress && p > 0.5 ? self.progressColor(t, color) : color);
+                if (pal.highContrast && showShade && (pos === "insideDone" || (pos === "insideStart" && frac >= 0.35) || (pos === "insideEnd" && frac >= 0.9))) {
+                    fill = pal.background;
+                }
+                if (!pal.highContrast && !t.cf.labelColor && autoContrast) {
+                    if (pos === "insideDone") {
+                        fill = contrastText(dark);
+                    } else if (pos === "insideStart") {
+                        fill = contrastText(frac >= 0.35 ? dark : light);
+                    } else if (pos === "insideEnd") {
+                        fill = contrastText(frac >= 0.9 ? dark : light);
+                    }
                 }
                 label.attr("display", null)
                     .attr("x", lx).attr("y", cy)
                     .attr("text-anchor", anchor)
                     .style("font-family", labelFont.fontFamily.value)
                     .style("font-size", labelSize + "pt")
-                    .style("font-weight", labelFont.bold.value ? "bold" : "normal")
+                    .style("font-weight", labelFont.bold.value || pos === "insideDone" ? "600" : "normal")
                     .style("font-style", labelFont.italic.value ? "italic" : "normal")
                     .style("text-decoration", labelFont.underline.value ? "underline" : "none")
                     .attr("fill", fill)
@@ -831,7 +981,13 @@ export class Visual implements IVisual {
         const df = this.dateFmt({ day: "numeric", month: "short" });
         switch (content) {
             case "name": return t.name;
-            case "progress": return t.milestone ? "" : pct(t.progress);
+            case "progress": {
+                if (t.milestone) {
+                    return "";
+                }
+                const shading = String(this.settings.bars.shadingMode.value ? this.settings.bars.shadingMode.value.value : "elapsed");
+                return pct(t.progress !== null ? t.progress : (shading === "elapsed" ? t.elapsed : null));
+            }
             case "nameProgress": return t.progress === null || t.milestone ? t.name : t.name + " \u00B7 " + pct(t.progress);
             case "duration": {
                 if (t.milestone) {
@@ -926,6 +1082,19 @@ export class Visual implements IVisual {
             const days = Math.round((t.endMs - t.startMs) / DAY_MS);
             items.push({ displayName: "Duration", value: days + (days === 1 ? " day" : " days") });
         }
+        if (t.owner) {
+            items.push({ displayName: m.columnNames.owner || this.t("Col_Owner", "Owner"), value: t.owner });
+        }
+        if (t.statusText) {
+            items.push({ displayName: m.columnNames.status || this.t("Col_Status", "Status"), value: t.statusText, color: this.statusColor(t.statusKey) });
+        }
+        if (t.deadlineMs !== null && t.deadlineMs !== undefined) {
+            items.push({ displayName: m.columnNames.deadline || this.t("Deadline", "Deadline"), value: df.format(new Date(t.deadlineMs)) });
+        }
+        if (!t.milestone) {
+            items.push({ displayName: this.t("Col_Days", "Days left"), value: t.daysLeft === null ? "\u2014" : t.daysLeft + "d" });
+            items.push({ displayName: this.t("Elapsed", "Time elapsed"), value: Math.round(t.elapsed * 100) + "%" });
+        }
         if (t.progress !== null) {
             items.push({ displayName: m.columnNames.progress || "Progress", value: Math.round(t.progress * 100) + "%" });
         }
@@ -998,20 +1167,27 @@ export class Visual implements IVisual {
 
     private renderToday(h: number): void {
         const s = this.settings.timeline;
-        const now = Date.now();
+        const now = this.todayMs;
         const show = s.showToday.value && now >= this.t0 && now <= this.t1;
-        const color = this.palette.highContrast ? this.palette.foreground : (s.todayColor.value.value || "#D64550");
+        const pal = this.palette;
+        const color = pal.highContrast ? pal.foreground : (s.todayColor.value.value || "#2B2B2B");
+        const tag = pal.highContrast ? pal.foreground : (s.todayLabelFill.value.value || "#1D5E45");
+        const x0 = Math.round(this.x(now)) + 0.5;
+        this.layers.todayLine.selectAll<SVGLineElement, number>("line.today-line").data(show ? [now] : []).join("line").attr("class", "today-line")
+            .attr("x1", x0).attr("x2", x0).attr("y1", HEADER_H).attr("y2", h)
+            .attr("stroke", color).attr("stroke-width", 1.25).attr("stroke-dasharray", "4,4");
         const sel = this.layers.today.selectAll<SVGGElement, number>("g.today").data(show ? [now] : []).join(enter => {
             const g = enter.append("g").attr("class", "today");
-            g.append("line");
             g.append("rect");
-            g.append("text").attr("dy", "0.35em").attr("text-anchor", "middle");
+            g.append("text").attr("dy", "0.36em").attr("text-anchor", "middle");
             return g;
         });
         const x = Math.round(this.x(now)) + 0.5;
-        sel.select("line").attr("x1", x).attr("x2", x).attr("y1", HEADER_H).attr("y2", h).attr("stroke", color).attr("stroke-width", 1.5).attr("stroke-dasharray", "4,3");
-        sel.select("rect").attr("x", x - 18).attr("y", HEADER_H + 2).attr("width", 36).attr("height", 14).attr("rx", 3).attr("fill", color);
-        sel.select("text").attr("x", x).attr("y", HEADER_H + 9).attr("fill", this.palette.highContrast ? this.palette.background : "#FFFFFF").style("font-size", "8pt").text(this.t("Today", "Today"));
+        const label = this.t("Today", "Today").toUpperCase();
+        const tw = Math.max(40, label.length * 7 + 14);
+        sel.select("rect").attr("x", x - tw / 2).attr("y", HEADER_H + 3).attr("width", tw).attr("height", 16).attr("rx", 8).attr("fill", tag);
+        sel.select("text").attr("x", x).attr("y", HEADER_H + 11).attr("fill", pal.highContrast ? pal.background : "#FFFFFF")
+            .style("font-size", "7.5pt").style("font-weight", "700").style("letter-spacing", "0.6px").text(label);
     }
 
     private renderHeader(tA: number, tB: number, w: number): void {
@@ -1083,6 +1259,14 @@ export class Visual implements IVisual {
         const charW = fontSize * 1.333 * 0.53;
         const iconsInList = s.icons.show.value && String(s.icons.position.value ? s.icons.position.value.value : "") === "taskList" && this.model.hasIcons;
         const grouped = this.model.hasGroups && s.rows.showGroups.value;
+        const cols = this.columns;
+        const taskCol = cols[0];
+        const ownerCol = cols.find(c => c.key === "owner");
+        const statusCol = cols.find(c => c.key === "status");
+        const daysCol = cols.find(c => c.key === "days");
+        const lineColor = pal.highContrast ? pal.foreground : "#EEF0F2";
+        const atRiskColor = pal.highContrast ? pal.foreground : (s.grid.atRiskColor.value.value || "#E8710A");
+        const lateColor = pal.highContrast ? pal.foreground : (s.grid.lateColor.value.value || "#D13438");
 
         layer.attr("display", lw > 0 ? null : "none");
         corner.attr("display", lw > 0 ? null : "none");
@@ -1099,10 +1283,15 @@ export class Visual implements IVisual {
             .join(enter => {
                 const g = enter.append("g").attr("class", "lrow");
                 g.append("rect").attr("class", "lbg");
+                g.append("line").attr("class", "lline");
                 g.append("text").attr("class", "toggle").attr("dy", "0.35em");
                 g.append("g").attr("class", "licon");
                 g.append("text").attr("class", "lname").attr("dy", "0.35em");
                 g.append("text").attr("class", "lcount").attr("dy", "0.35em").attr("text-anchor", "end");
+                g.append("text").attr("class", "lowner").attr("dy", "0.35em");
+                g.append("rect").attr("class", "lpill");
+                g.append("text").attr("class", "lstatus").attr("dy", "0.35em").attr("text-anchor", "middle");
+                g.append("text").attr("class", "ldays").attr("dy", "0.35em");
                 return g;
             });
 
@@ -1113,45 +1302,101 @@ export class Visual implements IVisual {
             const y = self.rowY(r);
             const cy = y + rowH / 2;
             const isGroup = row.kind === "group";
-            const selected = !isGroup && self.selectedKeys.has(row.task.selectionId.getKey());
+            const t = isGroup ? null : row.task;
+            const selected = !isGroup && self.selectedKeys.has(t.selectionId.getKey());
+            const dimOpacity = !isGroup && self.isDimmed(t) ? 0.45 : 1;
             g.select(".lbg").attr("x", 0).attr("y", y).attr("width", lw - 1).attr("height", rowH)
                 .attr("fill", isGroup ? pal.groupBg : (selected && !pal.highContrast ? "#E1EFFA" : (r % 2 ? pal.stripe : pal.background)));
+            g.select(".lline")
+                .attr("display", s.bars.showRowLines.value ? null : "none")
+                .attr("x1", 0).attr("x2", lw).attr("y1", Math.round(y + rowH) - 0.5).attr("y2", Math.round(y + rowH) - 0.5)
+                .attr("stroke", lineColor);
             g.select(".toggle")
                 .attr("display", isGroup ? null : "none")
-                .attr("x", 6).attr("y", cy)
-                .attr("fill", pal.text).style("font-size", "7pt")
-                .text(isGroup ? (self.collapsed.has(row.group.key) ? "\u25B6" : "\u25BC") : "");
+                .attr("x", 8).attr("y", cy)
+                .attr("fill", pal.text).style("font-size", "8pt")
+                .text(isGroup ? (self.collapsed.has(row.group.key) ? "\u25B8" : "\u25BE") : "");
 
             const iconG = g.select<SVGGElement>(".licon");
             iconG.selectAll("*").remove();
-            let nameX = isGroup ? 20 : (grouped ? 20 : 8);
-            if (!isGroup && iconsInList && row.task.icon) {
+            let nameX = isGroup ? 22 : (grouped ? 26 : 10);
+            if (!isGroup && iconsInList && t.icon) {
                 const isz = Math.min(s.icons.size.value, rowH - 4);
-                const iconColor = pal.highContrast ? pal.foreground : (row.task.cf.iconColor || s.icons.color.value.value || "#605E5C");
-                drawIcon(iconG, row.task.icon, nameX, cy - isz / 2, isz, iconColor);
+                const iconColor = pal.highContrast ? pal.foreground : (t.cf.iconColor || s.icons.color.value.value || "#605E5C");
+                drawIcon(iconG, t.icon, nameX, cy - isz / 2, isz, iconColor);
                 nameX += isz + 4;
             }
-            const name = isGroup ? row.group.name : row.task.name;
+            // Group header rows span all columns; task rows use the task column only.
+            const nameLimit = isGroup ? lw : taskCol.w;
+            const name = isGroup ? row.group.name : t.name;
             const countText = isGroup ? String(row.group.tasks.length) : "";
             const reserve = countText.length ? countText.length * charW + 14 : 0;
-            const maxChars = Math.max(1, Math.floor((lw - nameX - 8 - reserve) / charW));
+            const maxChars = Math.max(1, Math.floor((nameLimit - nameX - 8 - reserve) / charW));
             g.select(".lname")
                 .attr("x", nameX).attr("y", cy)
-                .attr("fill", pal.text).attr("opacity", !isGroup && self.isDimmed(row.task) ? 0.45 : 1)
+                .attr("fill", pal.text).attr("opacity", dimOpacity)
                 .style("font-family", font.fontFamily.value)
                 .style("font-size", fontSize + "pt")
-                .style("font-weight", isGroup || font.bold.value ? "600" : "normal")
+                .style("font-weight", isGroup || font.bold.value ? "700" : "normal")
                 .style("font-style", font.italic.value ? "italic" : "normal")
                 .style("text-decoration", font.underline.value ? "underline" : "none")
                 .text(truncate(name, maxChars));
             g.select(".lcount")
                 .attr("display", isGroup ? null : "none")
-                .attr("x", lw - 8).attr("y", cy)
+                .attr("x", lw - 10).attr("y", cy)
                 .attr("fill", pal.subtleText).style("font-size", "8pt")
                 .text(countText);
+
+            const owner = g.select(".lowner");
+            if (!isGroup && ownerCol && t.owner) {
+                owner.attr("display", null).attr("x", ownerCol.x + 8).attr("y", cy)
+                    .attr("fill", pal.highContrast ? pal.foreground : "#4B5563").attr("opacity", dimOpacity)
+                    .style("font-family", font.fontFamily.value).style("font-size", fontSize + "pt")
+                    .text(truncate(t.owner, Math.max(1, Math.floor((ownerCol.w - 14) / charW))));
+            } else {
+                owner.attr("display", "none");
+            }
+
+            const pill = g.select(".lpill");
+            const stText = g.select(".lstatus");
+            if (!isGroup && statusCol && t.statusText) {
+                const base = self.pillColor(t);
+                const pillFs = Math.max(7, fontSize - 1);
+                const txt = truncate(t.statusText, Math.max(1, Math.floor((statusCol.w - 22) / (pillFs * 1.333 * 0.56))));
+                const pw = Math.min(statusCol.w - 12, txt.length * pillFs * 1.333 * 0.56 + 20);
+                const ph = Math.min(rowH - 6, pillFs * 1.333 + 9);
+                const px = statusCol.x + 8;
+                pill.attr("display", null).attr("x", px).attr("y", cy - ph / 2).attr("width", pw).attr("height", ph).attr("rx", ph / 2)
+                    .attr("fill", pal.highContrast ? pal.background : shade(base, 0.84))
+                    .attr("stroke", pal.highContrast ? pal.foreground : null)
+                    .attr("opacity", dimOpacity);
+                stText.attr("display", null).attr("x", px + pw / 2).attr("y", cy)
+                    .attr("fill", pal.highContrast ? pal.foreground : shade(base, -0.25)).attr("opacity", dimOpacity)
+                    .style("font-family", font.fontFamily.value).style("font-size", pillFs + "pt").style("font-weight", "600")
+                    .text(txt);
+            } else {
+                pill.attr("display", "none");
+                stText.attr("display", "none");
+            }
+
+            const days = g.select(".ldays");
+            if (!isGroup && daysCol) {
+                const v = t.daysLeft;
+                const late = v !== null && v < 0;
+                const risk = v !== null && !late && v <= s.grid.atRiskDays.value;
+                days.attr("display", null).attr("x", daysCol.x + 10).attr("y", cy)
+                    .attr("fill", late ? lateColor : (risk ? atRiskColor : (v === null ? pal.subtleText : pal.text)))
+                    .attr("opacity", dimOpacity)
+                    .style("font-family", font.fontFamily.value).style("font-size", fontSize + "pt")
+                    .style("font-weight", late || risk ? "700" : "normal")
+                    .text(v === null ? "\u2014" : v + "d");
+            } else {
+                days.attr("display", "none");
+            }
+
             g.style("cursor", "pointer")
                 .attr("role", isGroup ? "button" : "row")
-                .attr("aria-label", isGroup ? row.group.name + ", " + row.group.tasks.length + " tasks" : self.ariaLabel(row.task))
+                .attr("aria-label", isGroup ? row.group.name + ", " + row.group.tasks.length + " tasks" : self.ariaLabel(t))
                 .attr("aria-expanded", isGroup ? String(!self.collapsed.has(row.group.key)) : null);
         });
 
@@ -1181,18 +1426,106 @@ export class Visual implements IVisual {
 
         layer.selectAll("line.list-sep").data([0]).join("line").attr("class", "list-sep")
             .attr("x1", lw - 0.5).attr("x2", lw - 0.5).attr("y1", 0).attr("y2", h)
-            .attr("stroke", pal.highContrast ? pal.foreground : "#C8C6C4")
+            .attr("stroke", pal.highContrast ? pal.foreground : "#D6D9DE")
             .raise();
 
+        // Header corner: column titles with separators.
         corner.selectAll("rect").data([0]).join("rect").attr("x", 0).attr("y", 0).attr("width", lw).attr("height", HEADER_H).attr("fill", pal.headerBg);
-        corner.selectAll("line").data([0]).join("line").attr("x1", 0).attr("x2", lw).attr("y1", HEADER_H - 0.5).attr("y2", HEADER_H - 0.5).attr("stroke", pal.grid);
-        const skipped = this.model.skipped ? `  (${this.model.skipped} without dates)` : "";
-        corner.selectAll("text").data([0]).join("text")
-            .attr("x", 8).attr("y", HEADER_H / 2).attr("dy", "0.35em")
-            .attr("fill", pal.text)
+        corner.selectAll<SVGLineElement, number>("line.hsep").data([HEADER_H - 0.5]).join("line").attr("class", "hsep")
+            .attr("x1", 0).attr("x2", lw).attr("y1", d => d).attr("y2", d => d).attr("stroke", pal.highContrast ? pal.foreground : "#D6D9DE");
+        corner.selectAll<SVGLineElement, GridColumn>("line.csep").data(cols.slice(1)).join("line").attr("class", "csep")
+            .attr("x1", c => c.x + 0.5).attr("x2", c => c.x + 0.5).attr("y1", HEADER_H / 2 - 2).attr("y2", HEADER_H - 4)
+            .attr("stroke", pal.grid);
+        const skipped = this.model.skipped ? ` (${this.model.skipped} skipped)` : "";
+        corner.selectAll<SVGTextElement, GridColumn>("text").data(cols).join("text")
+            .attr("x", c => c.x + (c.key === "task" ? 10 : 8)).attr("y", HEADER_H * 0.75).attr("dy", "0.35em")
+            .attr("fill", pal.highContrast ? pal.foreground : "#4B5563")
             .style("font-family", font.fontFamily.value)
-            .style("font-size", "9pt").style("font-weight", "600")
-            .text(truncate((this.model.columnNames.task || "Task") + skipped, Math.max(1, Math.floor((lw - 16) / charW))));
+            .style("font-size", "8.5pt").style("font-weight", "700")
+            .text(c => truncate(c.title + (c.key === "task" ? skipped : ""), Math.max(1, Math.floor((c.w - 12) / 6.2))));
+    }
+
+    private buildLegend(): void {
+        const el = this.legend;
+        while (el.firstChild) {
+            el.removeChild(el.firstChild);
+        }
+        const ls = this.settings.legend;
+        if (!ls.show.value || !this.model || !this.model.tasks.length) {
+            return;
+        }
+        const pal = this.palette;
+        const fs = ls.fontSize.value;
+        el.style.fontSize = fs + "pt";
+        el.style.color = pal.highContrast ? pal.foreground : "#4B5563";
+        el.style.background = pal.highContrast ? pal.background : "#FFFFFF";
+        el.style.borderTopColor = pal.highContrast ? pal.foreground : "#E5E7EB";
+        const root = select(el);
+        const item = (draw: (svg: AnySel) => void, label: string, w = 14): void => {
+            const it = root.append("span").attr("class", "lg-item");
+            const svg = it.append("svg").attr("width", w).attr("height", 14).attr("viewBox", `0 0 ${w} 14`).attr("aria-hidden", "true");
+            draw(svg);
+            it.append("span").text(label);
+        };
+        const names = this.statusNames();
+        const keys: StatusKey[] = ["inProgress", "testing", "overdue", "completed"];
+        const used = new Set(this.model.tasks.map(t => t.statusKey));
+        for (const k of keys) {
+            if (this.model.hasStatus && !used.has(k)) {
+                continue;
+            }
+            const c = pal.highContrast ? pal.foreground : this.statusColor(k);
+            item(svg => { svg.append("circle").attr("cx", 7).attr("cy", 7).attr("r", 5).attr("fill", c); }, names[k]);
+        }
+        root.append("span").attr("class", "lg-sep");
+        const ind = this.settings.indicators;
+        const dark = pal.highContrast ? pal.foreground : "#4B5563";
+        if (ind.showDeadline.value) {
+            item(svg => { svg.append("path").attr("d", diamondPath(7, 7, 5.5)).attr("fill", dark); }, this.t("Legend_Deadline", "Deadline"));
+        }
+        if (ind.showCompletedCheck.value) {
+            const c = pal.highContrast ? pal.foreground : this.statusColor("completed");
+            item(svg => {
+                svg.append("circle").attr("cx", 7).attr("cy", 7).attr("r", 5.5).attr("fill", pal.highContrast ? pal.background : "#FFFFFF").attr("stroke", c).attr("stroke-width", 1.5);
+                svg.append("path").attr("d", "M4.4,7.1 L6.3,9 L9.8,5.2").attr("fill", "none").attr("stroke", c).attr("stroke-width", 1.6).attr("stroke-linecap", "round").attr("stroke-linejoin", "round");
+            }, this.t("Legend_Completed", "Completed"));
+        }
+        if (ind.showOverdueExtension.value) {
+            const c = pal.highContrast ? pal.foreground : this.statusColor("overdue");
+            item(svg => {
+                svg.append("line").attr("x1", 1).attr("x2", 15).attr("y1", 7).attr("y2", 7).attr("stroke", c).attr("stroke-width", 1.75).attr("stroke-dasharray", "4,2.5");
+                svg.append("circle").attr("cx", 19).attr("cy", 7).attr("r", 4.5).attr("fill", c);
+            }, this.t("Legend_Overdue", "Overdue extension"), 24);
+        }
+        if (ind.showAtRiskWarning.value) {
+            const c = pal.highContrast ? pal.foreground : (ind.warningColor.value.value || "#F28C28");
+            item(svg => { drawIcon(svg, { path: ICON_PATHS.warning }, 0, 0, 14, c); }, this.t("Legend_AtRisk", "At risk"));
+        }
+        if (this.settings.dependencies.show.value && this.model.links.length) {
+            const c = pal.highContrast ? pal.foreground : (this.settings.dependencies.color.value.value || "#3A4450");
+            item(svg => {
+                svg.append("path").attr("d", "M1,3 H8 V10 H14").attr("fill", "none").attr("stroke", c).attr("stroke-width", 1.25);
+                svg.append("path").attr("d", "M14,7 L19,10 L14,13 Z").attr("fill", c);
+            }, this.t("Legend_Dependency", "Dependency"), 20);
+        }
+        if (ls.showNote.value) {
+            const shading = String(this.settings.bars.shadingMode.value ? this.settings.bars.shadingMode.value.value : "elapsed");
+            if (shading !== "none") {
+                root.append("span").attr("class", "lg-note").text(shading === "elapsed"
+                    ? this.t("Legend_NoteElapsed", "Bar shading = time elapsed, not work completed")
+                    : this.t("Legend_NoteProgress", "Bar shading = work completed (% progress)"));
+            }
+        }
+    }
+
+    private statusNames(): StatusNames {
+        const st = this.settings.status;
+        return {
+            inProgress: st.inProgressName.value || "In Progress",
+            testing: st.testingName.value || "Testing",
+            overdue: st.overdueName.value || "Overdue",
+            completed: st.completedName.value || "Completed"
+        };
     }
 
     private toggleGroup(key: string): void {
@@ -1296,6 +1629,10 @@ function drawIcon(g: AnySel, icon: ResolvedIcon, x: number, y: number, size: num
             .attr("fill", color)
             .text(icon.glyph);
     }
+}
+
+function diamondPath(cx: number, cy: number, half: number): string {
+    return `M${cx},${cy - half} L${cx + half},${cy} L${cx},${cy + half} L${cx - half},${cy} Z`;
 }
 
 function truncate(s: string, max: number): string {

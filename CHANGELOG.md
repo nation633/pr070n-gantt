@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.0.0 (2026-12-02)
+
+Status-tracker design refresh. Every 1.0 feature (fx, icons, data labels, selection, keyboard, high contrast) is kept.
+
+- New data roles: **Owner**, **Status**, **Deadline** and **Days left** (override).
+- Left grid columns: Project / Task, Owner, Status (coloured pills) and Days left (`Nd`, `-Nd` when overdue, `—` when complete; orange/red at the at-risk threshold, default 4 days).
+- Group header rows draw a light teal band across the grid and timeline. They collapse with ▾/▸.
+- Bars are coloured by status (In Progress, Testing, Overdue, Completed; names and colours are configurable, with fx). The darker part shows time elapsed (or progress, depending on *Shading mode*), and the lighter tint shows the time remaining. The % label is centred in white in the darker part.
+- Indicators:
+  - deadline diamond
+  - completed check badge
+  - overdue extension: red diamond, a dashed line to today and a red "!" marker
+  - at-risk warning triangle
+- Today marker is a dark dashed line with a dark green TODAY pill. The header shows months above weeks, with weekly gridlines.
+- Bottom legend with status dots, indicator keys, the dependency arrow and the shading note. Toggle it in the format pane (*Legend*).
+- New format cards: Status, Grid columns, Indicators, Legend.
+- Owner, Status, Deadline, Days left and Time elapsed added to tooltips.
+- New sample: `sample-data/reference_tasks.csv`, plus harness scenario `ref`.
+
 ## 1.0.0.0 (2026-12-02)
 
 First release.

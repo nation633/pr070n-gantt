@@ -22,12 +22,37 @@ export interface TooltipField {
     value: string;
 }
 
+export type StatusKey = "inProgress" | "testing" | "overdue" | "completed" | "other";
+
+export interface StatusNames {
+    inProgress: string;
+    testing: string;
+    overdue: string;
+    completed: string;
+}
+
 export interface GanttTask {
     /** Row index in the DataView category column. */
     index: number;
     id: string;
     name: string;
     group: string | null;
+    owner: string | null;
+    /** Status text as provided by the data (null when no Status field). */
+    statusText: string | null;
+    statusKey: StatusKey;
+    completed: boolean;
+    /** Deadline passed (or status says overdue) and not completed. */
+    overdue: boolean;
+    atRisk: boolean;
+    /** Calendar days from today to the deadline (negative when late); null for completed tasks. */
+    daysLeft: number | null;
+    /** Deadline (inclusive date as provided, or the raw end date). */
+    deadlineMs: number;
+    /** Deadline position on the timeline (end of the deadline day when End is inclusive). */
+    deadlineDrawMs: number;
+    /** Fraction of the bar's duration elapsed by today (0-1). */
+    elapsed: number;
     startMs: number;
     /** Exclusive end used for drawing (inclusive end + 1 day when configured). */
     endMs: number;
@@ -42,7 +67,7 @@ export interface GanttTask {
     selectionId: ISelectionId;
     highlighted: boolean;
     /** Per-row conditional formatting results (fx). */
-    cf: { fill?: string; progressFill?: string; milestoneFill?: string; labelColor?: string; iconColor?: string };
+    cf: { fill?: string; progressFill?: string; milestoneFill?: string; labelColor?: string; iconColor?: string; pillFill?: string };
 }
 
 export interface GanttGroup {
@@ -67,17 +92,52 @@ export interface GanttModel {
     hasProgress: boolean;
     hasIcons: boolean;
     hasLabelField: boolean;
+    hasOwner: boolean;
+    hasStatus: boolean;
     hasHighlights: boolean;
     minMs: number;
     maxMs: number;
     skipped: number;
-    columnNames: { task: string; start: string; end: string; progress: string; group: string; label: string };
+    columnNames: { task: string; start: string; end: string; progress: string; group: string; label: string; owner: string; status: string; deadline: string };
 }
 
 export interface ModelOptions {
     endInclusive: boolean;
     sortBy: string;
     groupSort: string;
+    todayMs: number;
+    atRiskDays: number;
+    statusNames: StatusNames;
+}
+
+const SYNONYMS: Record<Exclude<StatusKey, "other">, string[]> = {
+    completed: ["completed", "complete", "done", "closed", "finished", "delivered"],
+    overdue: ["overdue", "late", "delayed", "pastdue", "behind"],
+    testing: ["testing", "test", "qa", "review", "inreview", "uat", "validation"],
+    inProgress: ["inprogress", "active", "ongoing", "started", "wip", "ontrack", "progress"]
+};
+
+function norm(v: string): string {
+    return v.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+export function classifyStatus(text: string, names: StatusNames): StatusKey {
+    const k = norm(text);
+    if (!k) {
+        return "other";
+    }
+    const order: Exclude<StatusKey, "other">[] = ["completed", "overdue", "testing", "inProgress"];
+    for (const key of order) {
+        if (names[key] && norm(names[key]) === k) {
+            return key;
+        }
+    }
+    for (const key of order) {
+        if (SYNONYMS[key].indexOf(k) >= 0) {
+            return key;
+        }
+    }
+    return "other";
 }
 
 const TRUE_STRINGS = new Set(["true", "yes", "y", "1", "x", "milestone", "m"]);
@@ -192,6 +252,10 @@ interface RoleColumns {
     progress?: DataViewValueColumn | DataViewCategoryColumn;
     milestone?: DataViewValueColumn | DataViewCategoryColumn;
     predecessor?: DataViewValueColumn | DataViewCategoryColumn;
+    owner?: DataViewValueColumn | DataViewCategoryColumn;
+    status?: DataViewValueColumn | DataViewCategoryColumn;
+    deadline?: DataViewValueColumn | DataViewCategoryColumn;
+    daysLeft?: DataViewValueColumn | DataViewCategoryColumn;
     icon?: DataViewValueColumn | DataViewCategoryColumn;
     label?: DataViewValueColumn | DataViewCategoryColumn;
     tooltips: (DataViewValueColumn | DataViewCategoryColumn)[];
@@ -299,6 +363,31 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
             }
         }
 
+        const ownerVal = cols.owner ? cols.owner.values[i] : null;
+        const owner = ownerVal === null || ownerVal === undefined || ownerVal === "" ? null : String(ownerVal);
+        const statusVal = cols.status ? cols.status.values[i] : null;
+        const statusText = statusVal === null || statusVal === undefined || statusVal === "" ? null : String(statusVal);
+        const dl = cols.deadline ? toTime(cols.deadline.values[i]) : null;
+        const deadlineMs = dl !== null ? dl : e;
+        const deadlineDrawMs = milestone ? s : (opts.endInclusive && isMidnight(deadlineMs) ? deadlineMs + DAY_MS : deadlineMs);
+        const todayStart = startOfDay(opts.todayMs);
+        let statusKey: StatusKey = statusText !== null ? classifyStatus(statusText, opts.statusNames) : "other";
+        const completed = statusKey === "completed" || (statusText === null && progress !== null && progress >= 0.9999);
+        if (statusText === null) {
+            statusKey = completed ? "completed" : (startOfDay(deadlineMs) < todayStart ? "overdue" : (s <= opts.todayMs ? "inProgress" : "other"));
+        }
+        const overdue = !completed && (statusKey === "overdue" || startOfDay(deadlineMs) < todayStart);
+        let daysLeft: number | null = completed ? null : Math.round((startOfDay(deadlineMs) - todayStart) / DAY_MS);
+        if (cols.daysLeft) {
+            const ov = toNumber(cols.daysLeft.values[i]);
+            if (ov !== null) {
+                daysLeft = Math.round(ov);
+            }
+        }
+        const atRisk = !completed && daysLeft !== null && daysLeft >= 0 && daysLeft <= opts.atRiskDays;
+        const span = drawEnd - s;
+        const elapsed = completed ? 1 : (span <= 0 ? (opts.todayMs >= s ? 1 : 0) : Math.max(0, Math.min(1, (opts.todayMs - s) / span)));
+
         const predRaw = cols.predecessor ? cols.predecessor.values[i] : null;
         const predecessors = predRaw === null || predRaw === undefined ? [] : String(predRaw).split(/[,;|]/).map(x => x.trim()).filter(x => x.length > 0);
 
@@ -314,7 +403,8 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
             progressFill: objColor(objects, "bars", "progressFill"),
             milestoneFill: objColor(objects, "bars", "milestoneFill"),
             labelColor: objColor(objects, "dataLabels", "color"),
-            iconColor: objColor(objects, "icons", "color")
+            iconColor: objColor(objects, "icons", "color"),
+            pillFill: objColor(objects, "status", "pillFill")
         };
 
         const tooltipFields: TooltipField[] = [];
@@ -325,7 +415,8 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
         const selectionId = host.createSelectionIdBuilder().withCategory(taskCol, i).createSelectionId();
 
         tasks.push({
-            index: i, id, name, group, startMs: s, endMs: drawEnd, rawEndMs: e, progress, milestone,
+            index: i, id, name, group, owner, statusText, statusKey, completed, overdue, atRisk, daysLeft, deadlineMs, deadlineDrawMs, elapsed,
+            startMs: s, endMs: drawEnd, rawEndMs: e, progress, milestone,
             predecessors,
             icon: cols.icon ? resolveIcon(cols.icon.values[i]) : null,
             label: cols.label ? cols.label.values[i] : null,
@@ -336,6 +427,12 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
         }
         if (drawEnd > maxMs) {
             maxMs = drawEnd;
+        }
+        if (deadlineDrawMs > maxMs) {
+            maxMs = deadlineDrawMs;
+        }
+        if (overdue && opts.todayMs > maxMs) {
+            maxMs = opts.todayMs + DAY_MS;
         }
     }
 
@@ -408,13 +505,16 @@ export function buildModel(dataView: DataView | undefined, host: IVisualHost, op
         hasProgress: !!cols.progress,
         hasIcons: !!cols.icon,
         hasLabelField: !!cols.label,
+        hasOwner: !!cols.owner,
+        hasStatus: !!cols.status,
         hasHighlights,
         minMs: isFinite(minMs) ? minMs : Date.now(),
         maxMs: isFinite(maxMs) ? maxMs : Date.now() + DAY_MS,
         skipped,
         columnNames: {
             task: nameOf(cols.task), start: nameOf(cols.start), end: nameOf(cols.end),
-            progress: nameOf(cols.progress), group: nameOf(cols.group), label: nameOf(cols.label)
+            progress: nameOf(cols.progress), group: nameOf(cols.group), label: nameOf(cols.label),
+            owner: nameOf(cols.owner), status: nameOf(cols.status), deadline: nameOf(cols.deadline)
         }
     };
 }

@@ -10,5 +10,6 @@ fs.copyFileSync(path.join(drop, "visual.css"), path.join(out, "visual.css"));
 const csv = (f) => fs.readFileSync(path.join(root, "sample-data", f), "utf8");
 fs.writeFileSync(path.join(out, "data.js"),
   "window.SAMPLE_CSV = " + JSON.stringify(csv("project_tasks.csv")) + ";\n" +
+  "window.REF_CSV = " + JSON.stringify(csv("reference_tasks.csv")) + ";\n" +
   "window.LARGE_CSV = " + JSON.stringify(csv("large_2000_tasks.csv")) + ";\n");
 console.log("harness build ready:", out);

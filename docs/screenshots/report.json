@@ -4,106 +4,106 @@
     {
       "scenario": "overview",
       "file": "docs/screenshots/01_overview.png",
-      "renderMs": 11,
+      "renderMs": 16.700000002980232,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 563
+      "nodes": 760
     },
     {
       "scenario": "day",
       "file": "docs/screenshots/02_day.png",
-      "renderMs": 13.399999998509884,
+      "renderMs": 19.200000002980232,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 640
+      "nodes": 847
     },
     {
       "scenario": "month",
       "file": "docs/screenshots/03_month.png",
-      "renderMs": 11,
+      "renderMs": 15.899999998509884,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 514
+      "nodes": 744
     },
     {
       "scenario": "fit",
       "file": "docs/screenshots/04_fit.png",
-      "renderMs": 10.799999997019768,
+      "renderMs": 13.899999998509884,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 558
+      "nodes": 794
     },
     {
       "scenario": "owner",
       "file": "docs/screenshots/05_owner.png",
-      "renderMs": 11.100000001490116,
+      "renderMs": 17.200000002980232,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 515
+      "nodes": 700
     },
     {
       "scenario": "cf",
       "file": "docs/screenshots/06_cf.png",
-      "renderMs": 10.700000002980232,
+      "renderMs": 15.200000002980232,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 563
+      "nodes": 760
     },
     {
       "scenario": "labels",
       "file": "docs/screenshots/07_labels.png",
-      "renderMs": 14.100000001490116,
+      "renderMs": 15,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 563
+      "nodes": 760
     },
     {
       "scenario": "inside",
       "file": "docs/screenshots/08_inside.png",
-      "renderMs": 11,
+      "renderMs": 17.899999998509884,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 579
+      "nodes": 747
     },
     {
       "scenario": "iconlist",
       "file": "docs/screenshots/09_iconlist.png",
-      "renderMs": 11.099999994039536,
+      "renderMs": 15.900000005960464,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 564
+      "nodes": 809
     },
     {
       "scenario": "selection",
       "file": "docs/screenshots/10_selection.png",
-      "renderMs": 10.399999998509884,
+      "renderMs": 17.399999998509884,
       "events": [
         "started",
         "finished"
@@ -116,62 +116,73 @@
           ]
         ]
       ],
-      "nodes": 563
+      "nodes": 760
     },
     {
       "scenario": "highlight",
       "file": "docs/screenshots/11_highlight.png",
-      "renderMs": 16.600000001490116,
+      "renderMs": 15,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 563
+      "nodes": 760
     },
     {
       "scenario": "highcontrast",
       "file": "docs/screenshots/12_highcontrast.png",
-      "renderMs": 10,
+      "renderMs": 14.600000001490116,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 532
+      "nodes": 734
     },
     {
       "scenario": "keyboard",
       "file": "docs/screenshots/13_keyboard.png",
-      "renderMs": 11,
+      "renderMs": 14.600000001490116,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 563
+      "nodes": 760
     },
     {
       "scenario": "empty",
       "file": "docs/screenshots/14_empty.png",
-      "renderMs": 0.20000000298023224,
+      "renderMs": 0.29999999701976776,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 35
+      "nodes": 37
     },
     {
       "scenario": "large",
       "file": "docs/screenshots/15_large.png",
-      "renderMs": 16.799999997019768,
+      "renderMs": 27.899999998509884,
       "events": [
         "started",
         "finished"
       ],
       "log": [],
-      "nodes": 599
+      "nodes": 990
+    },
+    {
+      "scenario": "ref",
+      "file": "docs/screenshots/16_ref.png",
+      "renderMs": 12.5,
+      "events": [
+        "started",
+        "finished"
+      ],
+      "log": [],
+      "nodes": 486
     }
   ]
 }

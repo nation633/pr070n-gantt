@@ -18,5 +18,18 @@
     "Expand_Title": "Expand or collapse all groups",
     "Warn_NoDates": "task(s) have no start or end date and are hidden.",
     "Warn_Links": "predecessor reference(s) did not match a Task ID or Task name.",
-    "Warn_Title": "Some data could not be shown"
+    "Warn_Title": "Some data could not be shown",
+    "Col_Task": "Project / Task",
+    "Col_Owner": "Owner",
+    "Col_Status": "Status",
+    "Col_Days": "Days left",
+    "Deadline": "Deadline",
+    "Elapsed": "Time elapsed",
+    "Legend_Deadline": "Deadline",
+    "Legend_Completed": "Completed",
+    "Legend_Overdue": "Overdue extension",
+    "Legend_AtRisk": "At risk",
+    "Legend_Dependency": "Dependency",
+    "Legend_NoteElapsed": "Bar shading = time elapsed, not work completed",
+    "Legend_NoteProgress": "Bar shading = work completed (% progress)"
 }

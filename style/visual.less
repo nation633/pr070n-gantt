@@ -52,6 +52,24 @@
     text { pointer-events: none; }
 }
 
+.gantt-legend {
+    height: 30px;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 14px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border-top: 1px solid #E5E7EB;
+    white-space: nowrap;
+
+    .lg-item { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+    .lg-item svg { overflow: visible; }
+    .lg-sep { width: 1px; height: 14px; background: #E5E7EB; flex: 0 0 auto; }
+    .lg-note { margin-left: auto; font-style: italic; color: #6B7280; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+}
+
 .gantt-landing {
     position: absolute;
     inset: 0;

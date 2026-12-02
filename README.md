@@ -77,3 +77,12 @@ release/             the packaged .pbiviz for submission
 ## License
 
 MIT. See [LICENSE](LICENSE). For the AppSource EULA, use Microsoft's standard Power BI visuals contract (see docs/SUBMISSION_CHECKLIST.md).
+
+
+## What's new in 1.1.0.0
+
+- Status-tracker layout: Owner, Status pill and Days left columns.
+- Status-coloured bars with elapsed shading and deadline/overdue/completed/at-risk indicators.
+- TODAY pill and a bottom legend.
+
+Bind **Owner**, **Status** and (optionally) **Deadline**. See `docs/screenshots/ref_match.png` and the CHANGELOG.

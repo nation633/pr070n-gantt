@@ -19,6 +19,18 @@
             "description": "Groups tasks into collapsible sections, e.g. phase, category or owner."
         },
         {
+            "name": "owner",
+            "displayName": "Owner",
+            "kind": "Grouping",
+            "description": "Person or team responsible. Shown in the Owner column."
+        },
+        {
+            "name": "status",
+            "displayName": "Status",
+            "kind": "GroupingOrMeasure",
+            "description": "Status text, e.g. In Progress, Testing, Overdue, Completed. Drives pill badges and bar colors."
+        },
+        {
             "name": "start",
             "displayName": "Start date",
             "kind": "GroupingOrMeasure",
@@ -29,6 +41,12 @@
             "displayName": "End date",
             "kind": "GroupingOrMeasure",
             "description": "Task end date. Leave empty or equal to start for a milestone."
+        },
+        {
+            "name": "deadline",
+            "displayName": "Deadline date",
+            "kind": "GroupingOrMeasure",
+            "description": "Optional deadline if different from End date. Used for the deadline diamond, days left and overdue extension."
         },
         {
             "name": "progress",
@@ -43,6 +61,20 @@
                 }
             ],
             "description": "Completion as 0-1 or 0-100 (auto-detected)."
+        },
+        {
+            "name": "daysLeft",
+            "displayName": "Days left (override)",
+            "kind": "GroupingOrMeasure",
+            "preferredTypes": [
+                {
+                    "numeric": true
+                },
+                {
+                    "integer": true
+                }
+            ],
+            "description": "Optional number that overrides the computed days left."
         },
         {
             "name": "milestone",
@@ -108,6 +140,18 @@
                     },
                     "label": {
                         "max": 1
+                    },
+                    "owner": {
+                        "max": 1
+                    },
+                    "status": {
+                        "max": 1
+                    },
+                    "deadline": {
+                        "max": 1
+                    },
+                    "daysLeft": {
+                        "max": 1
                     }
                 }
             ],
@@ -131,6 +175,16 @@
                         },
                         {
                             "bind": {
+                                "to": "owner"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "status"
+                            }
+                        },
+                        {
+                            "bind": {
                                 "to": "group"
                             }
                         },
@@ -146,7 +200,17 @@
                         },
                         {
                             "bind": {
+                                "to": "deadline"
+                            }
+                        },
+                        {
+                            "bind": {
                                 "to": "progress"
+                            }
+                        },
+                        {
+                            "bind": {
+                                "to": "daysLeft"
                             }
                         },
                         {
@@ -237,6 +301,15 @@
                     "type": {
                         "bool": true
                     }
+                },
+                "todayLabelFill": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -287,6 +360,34 @@
                 "cornerRadius": {
                     "type": {
                         "numeric": true
+                    }
+                },
+                "colorByStatus": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "shadingMode": {
+                    "type": {
+                        "enumeration": [
+                            {
+                                "value": "elapsed",
+                                "displayName": "Time elapsed"
+                            },
+                            {
+                                "value": "progress",
+                                "displayName": "Progress %"
+                            },
+                            {
+                                "value": "none",
+                                "displayName": "None"
+                            }
+                        ]
+                    }
+                },
+                "showRowLines": {
+                    "type": {
+                        "bool": true
                     }
                 }
             }
@@ -404,6 +505,10 @@
                 "position": {
                     "type": {
                         "enumeration": [
+                            {
+                                "value": "insideDone",
+                                "displayName": "Centre of shaded part"
+                            },
                             {
                                 "value": "insideStart",
                                 "displayName": "Inside start"
@@ -604,6 +709,200 @@
                 "width": {
                     "type": {
                         "numeric": true
+                    }
+                }
+            }
+        },
+        "status": {
+            "properties": {
+                "inProgressName": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "inProgressColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "testingName": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "testingColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "overdueName": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "overdueColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "completedName": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "completedColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "otherColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "pillFill": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "grid": {
+            "properties": {
+                "taskTitle": {
+                    "type": {
+                        "text": true
+                    }
+                },
+                "showOwner": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "ownerWidth": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "showStatus": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "statusWidth": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "showDaysLeft": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "daysWidth": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "atRiskDays": {
+                    "type": {
+                        "numeric": true
+                    }
+                },
+                "atRiskColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                },
+                "lateColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "indicators": {
+            "properties": {
+                "showDeadline": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showCompletedCheck": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showOverdueExtension": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showAtRiskWarning": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "warningColor": {
+                    "type": {
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "legend": {
+            "properties": {
+                "show": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "showNote": {
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "fontSize": {
+                    "type": {
+                        "formatting": {
+                            "fontSize": true
+                        }
                     }
                 }
             }
