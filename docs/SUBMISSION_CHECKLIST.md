@@ -9,8 +9,8 @@
 - ⬜ Publisher name chosen (e.g. "PR070N")
 
 ## Package (.pbiviz)
-- ✅ `release/PR070N_Gantt_1.0.0.0.pbiviz`, `release/PR070N_Gantt_1.1.0.0.pbiviz` and `release/PR070N_Gantt_1.1.1.0.pbiviz`, built with powerbi-visuals-tools 7.2.1, API 5.11.1
-- ✅ pbiviz.json: name `pr070nGantt`, displayName `PR070N Gantt`, GUID `pr070nGanttA3F9C2D17B4E4E6A9C51D2E8F0B7A615`, version `1.1.1.0`, description
+- ✅ `release/PR070N_Gantt_1.0.0.0.pbiviz`, `release/PR070N_Gantt_1.1.0.0.pbiviz` and `release/PR070N_Gantt_1.1.1.0.pbiviz` and `release/PR070N_Gantt_1.1.2.0.pbiviz`, built with powerbi-visuals-tools 7.2.1, API 5.11.1
+- ✅ pbiviz.json: name `pr070nGantt`, displayName `PR070N Gantt by Abenathi`, GUID `pr070nGanttA3F9C2D17B4E4E6A9C51D2E8F0B7A615`, version `1.1.2.0`, description
 - ✅ pbiviz.json `supportUrl` = https://github.com/nation633/pr070n-gantt/issues
 - ✅ pbiviz.json `author.email` = 56834716+nation633@users.noreply.github.com
 - ✅ Icon 20x20 PNG (`assets/icon.png`)
@@ -41,7 +41,7 @@
 
 ## Listing text (paste into Partner Center)
 
-**Name:** PR070N Gantt
+**Name:** PR070N Gantt by Abenathi
 
 **Summary (short):** A fast Gantt chart with progress, milestones, dependency arrows, collapsible groups, icons, data labels and conditional formatting.
 

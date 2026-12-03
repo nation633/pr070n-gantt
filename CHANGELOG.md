@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2.0 (2026-12-03)
+
+- Visualizations pane name is now **PR070N Gantt by Abenathi**.
+
 ## 1.1.1.0 (2026-12-02)
 
 Fix: the visual showed the landing page in Power BI Desktop even with Task, Start date and End date bound.
